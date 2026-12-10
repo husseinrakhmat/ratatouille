@@ -12,7 +12,7 @@
 |---|---|---|
 | GitHub | Kod | `husseinrakhmat/ratatouille`, asosiy branch `main` |
 | Vercel | Hosting | team `hussein-s-projects8`: `ratatouille-web` (Nuxt), `ratatouille-api` (NestJS) |
-| Supabase | Baza, login, fayllar, Realtime | org `hussein rakhmat`, loyiha `ratatouille` |
+| Supabase | Baza, login, fayllar, Realtime | org `hussein rakhmat`, loyiha `ratatouille` (ID `nhdkbbosvisqpnssqybo`, Frankfurt) |
 
 ## Bosqichlar
 0. **Poydevor** ✅ — monorepo, Nuxt, NestJS, Drizzle sxema, 4 til, CI.
