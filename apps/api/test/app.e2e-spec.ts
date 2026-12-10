@@ -22,6 +22,11 @@ describe('API (e2e)', () => {
   it("POST /reservations noto'g'ri ma'lumotni 400 bilan rad etadi", () =>
     request(app.getHttpServer()).post('/reservations').send({ guestName: 'A', phone: '123' }).expect(400));
 
+  it('GET /menu xatosi keshlanmaydi', async () => {
+    const res = await request(app.getHttpServer()).get('/menu').expect(503);
+    expect(res.headers['cache-control'] ?? '').not.toContain('s-maxage');
+  });
+
   it('POST /orders bazasiz 503 qaytaradi', () =>
     request(app.getHttpServer())
       .post('/orders')
