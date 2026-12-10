@@ -10,6 +10,17 @@ const title = useHeaderTitle();
 const menuOpen = useMenuOpen();
 const introDone = useIntroDone();
 const barTone = computed(() => (menuOpen.value ? 'light' : tone.value));
+const { count: cartCount } = useCart();
+const cartPulse = useCartPulse();
+
+// Savatga taom qo'shilganda: belgi "yutib" oladi, raqam yangisiga aylanadi
+watch(cartPulse, () => {
+  const { gsap, reduced } = useMotion();
+  if (reduced) return;
+  const btn = document.querySelector('[data-cart-target]');
+  gsap.fromTo(btn, { scale: 1 }, { keyframes: [{ scale: 1.28, rotate: -10, duration: 0.18, ease: 'power2.out' }, { scale: 1, rotate: 0, duration: 0.9, ease: 'elastic.out(1, 0.4)' }] });
+  gsap.fromTo(btn?.querySelector('.cart-badge') ?? null, { yPercent: -60, scale: 1.6 }, { yPercent: 0, scale: 1, duration: 0.7, ease: 'expo.out' });
+});
 
 const links = computed(() => [
   { label: t('nav.home'), to: '#top' },
@@ -136,12 +147,13 @@ watch(
           type="button"
           class="icon-btn"
           :class="barTone === 'dark' ? 'bg-wine text-cream' : 'bg-cream text-wine'"
-          :aria-label="t('nav.cart')"
+          :aria-label="`${t('nav.cart')}: ${cartCount}`"
           data-cursor="link"
+          data-cart-target
           data-hitem
         >
-          <UIcon name="i-lucide-shopping-bag" class="size-4" />
-          <span class="cart-badge">0</span>
+          <UIcon name="i-lucide-shopping-bag" class="cart-ico size-4" />
+          <span class="cart-badge tabular-nums">{{ cartCount }}</span>
         </button>
         <button
           type="button"
