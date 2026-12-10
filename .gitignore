@@ -1,0 +1,27 @@
+# Bog'liqliklar — har qanday papkada (Enzo'dagi xato takrorlanmasin)
+node_modules/
+
+# Build natijalari
+dist/
+.output/
+.nuxt/
+.nitro/
+.cache/
+.turbo/
+.vercel/
+coverage/
+*.tsbuildinfo
+
+# Maxfiy kalitlar: faqat .env.example repoga chiqadi
+.env
+.env.*
+!.env.example
+
+# Tizim
+.DS_Store
+*.log
+*.pem
+
+# Flutter (apps/mobile keyinroq)
+.dart_tool/
+build/

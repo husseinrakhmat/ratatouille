@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 12: o'rnatishda skript ishga tushirishiga faqat shu paketlar ruxsatli
+allowBuilds:
+  esbuild: true
+  '@parcel/watcher': true
+  '@tailwindcss/oxide': true
+  vue-demi: true
+  sharp: true
+  '@scarf/scarf': false  # swagger-ui telemetriyasi — o'chiq
+
+minimumReleaseAgeExclude:
+  - '@nuxt/ui@4.13.2'
