@@ -32,6 +32,7 @@ const uz = {
     eyebrow: 'Oshpaz tanlovi',
     title: 'Bugun stolimizda',
     all: "Butun menyu",
+    rank: '#{n} eng sevimli taom', overview: 'Umumiy', ingredients: 'Tarkibi', nutrition: 'Ozuqaviy', votes: '{n} ta baho', chef: 'Bosh oshpaz', minutes: '{n} daq', grams: '{n} g', spice: 'Achchiqligi', kcal: 'kkal', protein: 'Oqsil', fat: "Yog'", carbs: 'Uglevod', allergen: 'Allergen', add: "Savatga qo'shish", added: "Qo'shildi", reserve: 'Stol band qilish', like: 'Yoqdi', dislike: 'Yoqmadi', prev: 'Oldingi taom', next: 'Keyingi taom', less: 'Kamaytirish', more: "Ko'paytirish", pause: "Avto-almashishni to'xtatish", play: 'Avto-almashishni yoqish', per: '1 porsiya',
   },
   visit: {
     eyebrow: 'Mehmon bo\'ling',
@@ -79,7 +80,7 @@ const uzCyrl: Messages = {
     ch3Title: 'Столингиз\nсизни кутмоқда.',
     ch3Cta: 'Стол банд қилиш',
   },
-  highlights: { eyebrow: 'Ошпаз танлови', title: 'Бугун столимизда', all: 'Бутун меню' },
+  highlights: { eyebrow: 'Ошпаз танлови', title: 'Бугун столимизда', all: 'Бутун меню', rank: '#{n} энг севимли таом', overview: 'Умумий', ingredients: 'Таркиби', nutrition: 'Озуқавий', votes: '{n} та баҳо', chef: 'Бош ошпаз', minutes: '{n} дақ', grams: '{n} г', spice: 'Аччиқлиги', kcal: 'ккал', protein: 'Оқсил', fat: 'Ёғ', carbs: 'Углевод', allergen: 'Аллерген', add: 'Саватга қўшиш', added: 'Қўшилди', reserve: 'Стол банд қилиш', like: 'Ёқди', dislike: 'Ёқмади', prev: 'Олдинги таом', next: 'Кейинги таом', less: 'Камайтириш', more: 'Кўпайтириш', pause: 'Авто-алмашишни тўхтатиш', play: 'Авто-алмашишни ёқиш', per: '1 порция' },
   visit: {
     eyebrow: 'Меҳмон бўлинг',
     title: 'Ҳар куни, кечгача.',
@@ -123,7 +124,7 @@ const ru: Messages = {
     ch3Title: 'Ваш стол\nуже ждёт.',
     ch3Cta: 'Забронировать стол',
   },
-  highlights: { eyebrow: 'Выбор шефа', title: 'Сегодня на нашем столе', all: 'Всё меню' },
+  highlights: { eyebrow: 'Выбор шефа', title: 'Сегодня на нашем столе', all: 'Всё меню', rank: '#{n} самое любимое блюдо', overview: 'Обзор', ingredients: 'Состав', nutrition: 'Пищевая ценность', votes: '{n} оценок', chef: 'Шеф-повар', minutes: '{n} мин', grams: '{n} г', spice: 'Острота', kcal: 'ккал', protein: 'Белки', fat: 'Жиры', carbs: 'Углеводы', allergen: 'Аллерген', add: 'В корзину', added: 'Добавлено', reserve: 'Забронировать стол', like: 'Нравится', dislike: 'Не нравится', prev: 'Предыдущее блюдо', next: 'Следующее блюдо', less: 'Меньше', more: 'Больше', pause: 'Остановить автосмену', play: 'Включить автосмену', per: '1 порция' },
   visit: {
     eyebrow: 'Будьте гостем',
     title: 'Каждый день, до позднего вечера.',
@@ -167,7 +168,7 @@ const en: Messages = {
     ch3Title: 'Your table\nis waiting.',
     ch3Cta: 'Reserve a table',
   },
-  highlights: { eyebrow: "Chef's selection", title: 'On our table today', all: 'Full menu' },
+  highlights: { eyebrow: "Chef's selection", title: 'On our table today', all: 'Full menu', rank: '#{n} most loved dish', overview: 'Overview', ingredients: 'Ingredients', nutrition: 'Nutrition', votes: '{n} ratings', chef: 'Head chef', minutes: '{n} min', grams: '{n} g', spice: 'Spice', kcal: 'kcal', protein: 'Protein', fat: 'Fat', carbs: 'Carbs', allergen: 'Allergen', add: 'Add to cart', added: 'Added', reserve: 'Book a table', like: 'Like', dislike: 'Dislike', prev: 'Previous dish', next: 'Next dish', less: 'Less', more: 'More', pause: 'Pause autoplay', play: 'Resume autoplay', per: '1 serving' },
   visit: {
     eyebrow: 'Be our guest',
     title: 'Every day, until late.',
