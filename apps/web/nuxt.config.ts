@@ -7,6 +7,22 @@ export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxtjs/i18n'],
   css: ['~/assets/css/main.css'],
 
+  app: {
+    head: {
+      htmlAttrs: { lang: 'uz' },
+      meta: [{ name: 'theme-color', content: '#4a0f12' }],
+      // Gidratatsiyadan oldin ishlaydi: kirish pardasi qayta ko'rinib "miltillamasligi" uchun,
+      // va JS osilib qolsa ham kontent 7 soniyadan keyin ko'rinadi.
+      script: [
+        {
+          tagPosition: 'head',
+          innerHTML:
+            "(function(d){var c=d.documentElement.classList;c.add('js');try{if(sessionStorage.getItem('intro-seen')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches)c.add('intro-seen')}catch(e){}setTimeout(function(){if(!c.contains('motion-ready'))c.add('reveal-fallback')},7000)})(document)",
+        },
+      ],
+    },
+  },
+
   // Server tarafida o'qiladi; Vercel'da NUXT_PUBLIC_API_URL bilan almashtiriladi
   runtimeConfig: {
     public: { apiUrl: 'http://localhost:4000' },

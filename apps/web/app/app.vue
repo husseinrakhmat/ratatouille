@@ -1,7 +1,10 @@
 <template>
   <UApp>
     <NuxtRouteAnnouncer />
-    <AppHeader />
+    <SiteIntroLoader />
+    <SiteCursor />
+    <SiteHeader />
     <NuxtPage />
+    <SiteFooter />
   </UApp>
 </template>
