@@ -1,0 +1,73 @@
+import { z } from 'zod';
+
+/**
+ * API shartnomasi: NestJS shu sxemalar bilan kiruvchi ma'lumotni tekshiradi,
+ * Nuxt/bot esa shu tiplarni ishlatadi. Bitta qoida — barcha platformada.
+ */
+
+export const localizedText = z.object({
+  uz: z.string().min(1),
+  'uz-Cyrl': z.string().optional(),
+  ru: z.string().optional(),
+  en: z.string().optional(),
+});
+
+// Telefon: +998 XX XXX XX XX
+export const uzPhone = z.string().regex(/^\+998\d{9}$/, 'Telefon +998XXXXXXXXX ko\'rinishida bo\'lsin');
+
+export const menuItem = z.object({
+  id: z.uuid(),
+  categoryId: z.uuid(),
+  slug: z.string(),
+  name: localizedText,
+  description: localizedText.nullable(),
+  price: z.number().int().nonnegative(), // so'mda, butun son
+  imageUrl: z.url().nullable(),
+  isAvailable: z.boolean(),
+});
+export type MenuItem = z.infer<typeof menuItem>;
+
+export const menuCategory = z.object({
+  id: z.uuid(),
+  slug: z.string(),
+  name: localizedText,
+  position: z.number().int(),
+  items: z.array(menuItem),
+});
+export type MenuCategory = z.infer<typeof menuCategory>;
+
+/** Joy band qilish so'rovi (mijozdan keladi). */
+export const createReservation = z
+  .object({
+    guestName: z.string().trim().min(2).max(80),
+    phone: uzPhone,
+    partySize: z.number().int().min(1).max(30),
+    startsAt: z.iso.datetime({ offset: true }),
+    note: z.string().max(500).optional(),
+  })
+  .refine((r) => new Date(r.startsAt).getTime() > Date.now(), {
+    message: "Vaqt kelajakda bo'lishi kerak",
+    path: ['startsAt'],
+  });
+export type CreateReservation = z.infer<typeof createReservation>;
+
+export const orderType = z.enum(['dine_in', 'pickup', 'delivery']);
+export type OrderType = z.infer<typeof orderType>;
+
+/** Onlayn buyurtma so'rovi. Narxni mijoz yubormaydi — server bazadan hisoblaydi. */
+export const createOrder = z
+  .object({
+    type: orderType,
+    phone: uzPhone,
+    customerName: z.string().trim().min(2).max(80),
+    address: z.string().trim().min(5).max(300).optional(),
+    items: z
+      .array(z.object({ menuItemId: z.uuid(), quantity: z.number().int().min(1).max(50) }))
+      .min(1),
+    note: z.string().max(500).optional(),
+  })
+  .refine((o) => o.type !== 'delivery' || Boolean(o.address), {
+    message: 'Yetkazib berish uchun manzil kerak',
+    path: ['address'],
+  });
+export type CreateOrder = z.infer<typeof createOrder>;

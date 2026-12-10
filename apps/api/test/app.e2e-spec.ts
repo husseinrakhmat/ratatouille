@@ -1,0 +1,39 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication, StandardSchemaValidationPipe } from '@nestjs/common';
+import request from 'supertest';
+import { App } from 'supertest/types.js';
+import { AppModule } from './../src/app.module.js';
+
+// Bazasiz ishlaydi: health va validatsiya tekshiriladi
+describe('API (e2e)', () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    delete process.env.DATABASE_URL;
+    const moduleFixture: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleFixture.createNestApplication();
+    app.useGlobalPipes(new StandardSchemaValidationPipe());
+    await app.init();
+  });
+
+  it('GET /health', () =>
+    request(app.getHttpServer()).get('/health').expect(200).expect({ status: 'ok', db: 'not_configured' }));
+
+  it("POST /reservations noto'g'ri ma'lumotni 400 bilan rad etadi", () =>
+    request(app.getHttpServer()).post('/reservations').send({ guestName: 'A', phone: '123' }).expect(400));
+
+  it('POST /orders bazasiz 503 qaytaradi', () =>
+    request(app.getHttpServer())
+      .post('/orders')
+      .send({
+        type: 'pickup',
+        phone: '+998901234567',
+        customerName: 'Vali',
+        items: [{ menuItemId: '0b6f3a8e-4c1d-4e2a-9f3b-1a2b3c4d5e6f', quantity: 1 }],
+      })
+      .expect(503));
+
+  afterAll(async () => {
+    await app.close();
+  });
+});
