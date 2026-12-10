@@ -22,3 +22,14 @@ export function useMotion() {
     reduced: $reducedMotion as boolean,
   };
 }
+
+/** Kirish pardasi (IntroLoader) tugagach ishga tushadi; allaqachon tugagan bo'lsa — darhol. */
+export function onIntroDone(cb: () => void) {
+  const done = useIntroDone();
+  if (done.value) return void requestAnimationFrame(cb);
+  const stop = watch(done, (v) => {
+    if (!v) return;
+    stop();
+    requestAnimationFrame(cb);
+  });
+}

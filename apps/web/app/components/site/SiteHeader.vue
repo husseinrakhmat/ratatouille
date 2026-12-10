@@ -25,9 +25,12 @@ watch(cartPulse, () => {
 const links = computed(() => [
   { label: t('nav.home'), to: '#top' },
   { label: t('nav.menu'), to: '#menu' },
+  { label: t('nav.blog'), to: '/blog' },
   { label: t('nav.reserve'), to: '#visit' },
   { label: t('nav.contact'), to: '#contact' },
 ]);
+const { hrefFor, follow, isHome } = useNav();
+const route = useRoute();
 
 const bar = ref<HTMLElement>();
 const pill = ref<HTMLElement>();
@@ -59,8 +62,18 @@ function onBarLeave() {
 function go(e: MouseEvent, to: string, i: number) {
   e.preventDefault();
   active.value = i;
-  motion?.lenis.scrollTo(to === '#top' ? 0 : to, { duration: 1.6 });
+  follow(to);
 }
+
+// Blog sahifasida "Blog" tabletkasi faol bo'ladi
+watch(
+  () => route.path,
+  () => {
+    active.value = isHome.value ? 0 : Math.max(0, links.value.findIndex((l) => !l.to.startsWith('#') && route.path.includes(l.to)));
+    nextTick(() => placePill(active.value, true));
+  },
+  { immediate: true },
+);
 
 onMounted(() => {
   motion = useMotion();
@@ -117,7 +130,7 @@ watch(
             <a
               v-for="(link, i) in links"
               :key="link.to"
-              :href="link.to"
+              :href="hrefFor(link.to)"
               class="relative z-[1] rounded-full px-4 py-2 text-[0.68rem] font-medium tracking-[0.18em] uppercase opacity-80 transition-opacity hover:opacity-100"
               :class="{ 'opacity-100': active === i }"
               data-cursor="link"

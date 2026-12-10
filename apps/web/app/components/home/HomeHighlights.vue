@@ -411,12 +411,12 @@ onMounted(() => {
 
     if (!reduced && window.matchMedia('(pointer: fine)').matches) {
       const o = { duration: 1.2, ease: 'power3.out' };
-      const prx = gsap.quickTo('.plate-tilt', 'rotateX', o);
-      const pry = gsap.quickTo('.plate-tilt', 'rotateY', o);
+      const prx = gsap.quickTo('.plate-tilt', 'rotationX', o);
+      const pry = gsap.quickTo('.plate-tilt', 'rotationY', o);
       const shx = gsap.quickTo('.plate-shadow', 'x', o);
       const shy = gsap.quickTo('.plate-shadow', 'y', o);
-      const cry = gsap.quickTo('.card-tilt', 'rotateY', o);
-      const crx = gsap.quickTo('.card-tilt', 'rotateX', o);
+      const cry = gsap.quickTo('.card-tilt', 'rotationY', o);
+      const crx = gsap.quickTo('.card-tilt', 'rotationX', o);
       const ringX = gsap.quickTo('.halo-wrap', 'x', { duration: 2, ease: 'power3.out' });
       const ringY = gsap.quickTo('.halo-wrap', 'y', { duration: 2, ease: 'power3.out' });
       tilt = (nx, ny) => {

@@ -209,8 +209,8 @@ function build() {
 
     // Sichqoncha parallaksi: sahna 3D'da ozgina egiladi, nur fon bilan birga suriladi
     if (!reduced && window.matchMedia('(pointer: fine)').matches) {
-      const rx = gsap.quickTo(q('.seq-tilt'), 'rotateX', { duration: 1.4, ease: 'power3.out' });
-      const ry = gsap.quickTo(q('.seq-tilt'), 'rotateY', { duration: 1.4, ease: 'power3.out' });
+      const rx = gsap.quickTo(q('.seq-tilt'), 'rotationX', { duration: 1.4, ease: 'power3.out' });
+      const ry = gsap.quickTo(q('.seq-tilt'), 'rotationY', { duration: 1.4, ease: 'power3.out' });
       const tx = gsap.quickTo(q('.seq-tilt'), 'x', { duration: 1.6, ease: 'power3.out' });
       const glowX = gsap.quickTo(q('.glow'), 'xPercent', { duration: 2, ease: 'power3.out' });
       const onMove = (e: PointerEvent) => {
