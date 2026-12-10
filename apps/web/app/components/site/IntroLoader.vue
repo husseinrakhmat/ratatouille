@@ -9,7 +9,8 @@ const root = ref<HTMLElement>();
 const show = ref(true);
 const count = ref(0);
 const word = 'Ratatouille';
-const assets = ['fork', 'spiral', 'plate', 'tomato', 'pepper', 'beef', 'garlic', 'chili'].map((n) => `/images/home/${n}.webp`);
+// Hikoyaning birinchi kadrlari (har 6-chisi): sahifa ochilganda vilka darhol tayyor bo'lsin
+const assets = Array.from({ length: 12 }, (_, i) => `/images/home/seq/${String(i * 6).padStart(3, '0')}.webp`);
 
 function preload(onEach: () => void) {
   return Promise.all(

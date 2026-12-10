@@ -2,10 +2,12 @@
 /**
  * Bosh sahifa hikoyasi — scroll bilan boshqariladigan 3 bob (sahna mahkamlanadi):
  *   01 Lag'mon   — vino fon, vilkadagi lag'mon;
- *   02 Baleti    — krem parda ko'tariladi, ugra spiralga yoyiladi, ingredientlar 3D'da uchib chiqadi;
- *   03 Durdona   — hammasi likopchaga yig'iladi, "Stolingiz sizni kutmoqda".
- * Qatlamlar: tashqi element — scroll, ichki — kirish animatsiyasi, undan ichki — "suzish",
- * eng ichki — sichqoncha parallaksi. Shu sababli animatsiyalar bir-birini buzmaydi.
+ *   02 Baleti    — krem parda ko'tariladi, ugra vilkadan sirpanib tushadi, eshilib spiralga aylanadi,
+ *                  ingredientlar portlab chiqadi;
+ *   03 Durdona   — spiral aylanib, likopchaga o'ralib tushadi, "Stolingiz sizni kutmoqda".
+ * Ugraning harakati — AI video kadrlari (ko'k fonda yaratilgan, fon olib tashlangan, shaffof WebP).
+ * Kadrlar canvas'da scroll'ga qarab chiziladi: oldinga scroll — oldinga, orqaga — orqaga.
+ * Qatlamlar: tashqi element — kirish animatsiyasi, ichki — "suzish", eng ichki — sichqoncha parallaksi.
  */
 const { t } = useI18n();
 const introDone = useIntroDone();
@@ -13,49 +15,101 @@ const chapter = useStoryChapter();
 const headerTitle = useHeaderTitle();
 const headerTone = useHeaderTone();
 
-type Ing = { key: 'beef' | 'pepper' | 'tomato' | 'chili' | 'garlic'; side: 'l' | 'r'; depth: number };
-const ingredients: Ing[] = [
-  { key: 'beef', side: 'l', depth: 1.2 },
-  { key: 'pepper', side: 'r', depth: 0.8 },
-  { key: 'tomato', side: 'l', depth: 1.5 },
-  { key: 'chili', side: 'r', depth: 1.1 },
-  { key: 'garlic', side: 'r', depth: 0.6 },
-];
+/** Kadrlar: [0, SEQ.split) — vilka → spiral, [SEQ.split, SEQ.count) — spiral → likopcha. */
+const SEQ = { count: 121, split: 61, w: 1280, h: 720, src: (i: number) => `/images/home/seq/${String(i).padStart(3, '0')}.webp` };
 
-/** Joylashuv: x/y — markazdan vw/vh, s — balandlik vh. Kompyuter va telefon uchun alohida. */
-const LAYOUT = {
-  desktop: {
-    fork: { x: 21, y: -9, h: 92 },
-    spiral: { x: 0, y: 5, h: 84 },
-    plate: { y: 20, w: 64, maxH: 66 },
-    ing: {
-      beef: { x: -15, y: -3, s: 14 },
-      pepper: { x: 18, y: -22, s: 15 },
-      tomato: { x: -27, y: 21, s: 13 },
-      chili: { x: 20, y: 9, s: 17 },
-      garlic: { x: 12, y: 31, s: 12 },
-    },
-  },
-  mobile: {
-    fork: { x: 16, y: 24, h: 48 },
-    spiral: { x: 0, y: 9, h: 70 },
-    plate: { y: 12, w: 128, maxH: 60 },
-    ing: {
-      beef: { x: -31, y: -9, s: 9 },
-      pepper: { x: 31, y: -16, s: 9 },
-      tomato: { x: -33, y: 20, s: 8 },
-      chili: { x: 32, y: 13, s: 10 },
-      garlic: { x: 22, y: 33, s: 8 },
-    },
-  },
-} as const;
+/** Ingredient yorliqlari: 1-bo'lakning oxirgi kadridagi nuqta (0..1) va yozuv tomoni. */
+const LABELS = [
+  { key: 'noodles', x: 0.459, y: 0.367, side: 'l' },
+  { key: 'tomato', x: 0.406, y: 0.456, side: 'l' },
+  { key: 'beef', x: 0.403, y: 0.883, side: 'l' },
+  { key: 'chili', x: 0.698, y: 0.3, side: 'r' },
+  { key: 'pepper', x: 0.583, y: 0.56, side: 'r' },
+  { key: 'garlic', x: 0.625, y: 0.81, side: 'r' },
+] as const;
 
 const root = ref<HTMLElement>();
+const canvas = ref<HTMLCanvasElement>();
 const dotsActive = computed(() => Math.min(chapter.value, 2));
 const chapterNo = computed(() => String(Math.min(chapter.value, 2) + 1).padStart(2, '0'));
 
 let ctx: gsap.Context | undefined;
 let mm: gsap.MatchMedia | undefined;
+
+// ── Kadrlar (canvas) ──────────────────────────────────────────────
+const play = { f: 0 }; // timeline shu qiymatni suradi
+const frames: HTMLImageElement[] = [];
+let drawn = -1;
+let mobile = false;
+const box = reactive({ x: 0, y: 0, w: 0, h: 0 });
+
+/** Kadr ekranda qayerga chiziladi. Kompyuter: "cover". Telefon: kattaroq, fokus vilkadan markazga suriladi. */
+function layout() {
+  const c = canvas.value!;
+  const cw = c.clientWidth;
+  const ch = c.clientHeight;
+  if (!mobile) {
+    const s = Math.max(cw / SEQ.w, ch / SEQ.h);
+    Object.assign(box, { w: SEQ.w * s, h: SEQ.h * s, x: (cw - SEQ.w * s) / 2, y: (ch - SEQ.h * s) / 2 });
+    return;
+  }
+  const k = SEQ.split ? Math.min(1, play.f / (SEQ.split - 1)) : 0;
+  // Likopcha bosqichida kadr kichrayadi, likopcha ekranga to'liq sig'adi
+  const p = SEQ.split ? Math.max(0, Math.min(1, (play.f - SEQ.split + 1) / (SEQ.count - SEQ.split))) : 0;
+  const e = p * p * (3 - 2 * p);
+  const w = cw * (2.3 - 0.95 * e);
+  const h = (w * SEQ.h) / SEQ.w;
+  const fx = 0.64 - 0.14 * Math.min(1, k * 1.4);
+  const cy = ch * (0.68 - 0.16 * k + 0.04 * e);
+  Object.assign(box, { w, h, x: cw / 2 - fx * w, y: cy - h / 2 });
+}
+
+function draw(force = false) {
+  const c = canvas.value;
+  if (!c || !SEQ.count) return;
+  // Hali yuklanmagan bo'lsa — eng yaqin yuklanganini chizamiz (scroll hech qachon "qotmaydi")
+  let i = Math.round(play.f);
+  while (i > 0 && !frames[i]?.complete) i--;
+  const img = frames[i];
+  if (!img?.complete || (i === drawn && !force)) return;
+  drawn = i;
+  layout();
+  const g = c.getContext('2d')!;
+  const dpr = c.width / c.clientWidth;
+  g.clearRect(0, 0, c.width, c.height);
+  g.drawImage(img, box.x * dpr, box.y * dpr, box.w * dpr, box.h * dpr);
+}
+
+function resize() {
+  const c = canvas.value;
+  if (!c) return;
+  mobile = window.innerWidth < 768;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = Math.round(c.clientWidth * dpr);
+  c.height = Math.round(c.clientHeight * dpr);
+  draw(true);
+}
+
+/** Avval har 6-kadr (tezkor "qoralama"), keyin qolganlari — 6 ta parallel oqimda. */
+function loadFrames() {
+  const order: number[] = [];
+  for (let i = 0; i < SEQ.count; i += 6) order.push(i);
+  for (let i = 0; i < SEQ.count; i++) if (i % 6) order.push(i);
+  let k = 0;
+  const next = () => {
+    if (k >= order.length) return;
+    const i = order[k++]!;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => { if (Math.abs(i - play.f) < 10) draw(true); next(); };
+    img.onerror = next;
+    img.src = SEQ.src(i);
+    frames[i] = img;
+  };
+  for (let n = 0; n < 6; n++) next();
+}
+
+const labelPos = (l: (typeof LABELS)[number]) => ({ left: `${box.x + l.x * box.w}px`, top: `${box.y + l.y * box.h}px` });
 
 function playEntrance() {
   const { gsap, reduced } = useMotion();
@@ -65,7 +119,7 @@ function playEntrance() {
   const tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
   tl.set(q('[data-reveal]'), { opacity: 1 })
     .fromTo(q('.glow'), { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 2.4 * d }, 0)
-    .fromTo(q('.fork-intro'), { x: '45vw', y: '-70vh', rotate: 32, scale: 1.18, filter: 'blur(16px)' }, { x: 0, y: 0, rotate: 0, scale: 1, filter: 'blur(0px)', duration: 2 * d }, 0.05)
+    .fromTo(q('.seq-intro'), { x: '30vw', y: '-65vh', rotate: 14, scale: 1.12, filter: 'blur(16px)' }, { x: 0, y: 0, rotate: 0, scale: 1, filter: 'blur(0px)', duration: 2 * d, clearProps: 'filter' }, 0.05)
     .fromTo(q('.ch1-eyebrow'), { letterSpacing: '0.7em', opacity: 0 }, { letterSpacing: '0.22em', opacity: 1, duration: 1.6 * d }, 0.35)
     .fromTo(q('.ch1-title .line-inner'), { yPercent: 108, rotate: 5, transformOrigin: '0% 100%' }, { yPercent: 0, rotate: 0, stagger: 0.11, duration: 1.5 * d }, 0.4)
     .fromTo(q('.ch1-text .line-inner'), { yPercent: 105 }, { yPercent: 0, stagger: 0.08, duration: 1.2 * d }, 0.85)
@@ -75,102 +129,69 @@ function playEntrance() {
     .fromTo(q('.scroll-hint'), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 1 * d }, 1.4);
 
   if (reduced) return;
-  // "Jonli" tafsilotlar: vilka sekin suzadi, sous tomchisi vaqti-vaqti bilan tushadi
-  gsap.to(q('.fork-float'), { y: -14, rotate: -1.6, duration: 3.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-  gsap.timeline({ repeat: -1, repeatDelay: 2.6, delay: 2.4 })
-    .fromTo(q('.drip'), { scaleY: 0.2, scaleX: 1, y: 0, opacity: 0 }, { scaleY: 1, opacity: 1, duration: 0.9, ease: 'power1.in' })
-    .to(q('.drip'), { scaleY: 1.5, scaleX: 0.8, y: '22vh', opacity: 0, duration: 0.75, ease: 'power2.in' });
+  // Hero'da vilka sekin "nafas oladi" (videodagi sous tomchisi kadrlarning o'zida)
+  gsap.to(q('.seq-float'), { y: -12, rotate: -0.8, duration: 3.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
 }
 
 function build() {
   const { gsap, reduced } = useMotion();
   const el = root.value!;
   const q = gsap.utils.selector(el);
-  const vw = (n: number) => (window.innerWidth * n) / 100;
-  const vh = (n: number) => (window.innerHeight * n) / 100;
+  const A = SEQ.split || SEQ.count;
+  const last = Math.max(SEQ.count - 1, 0);
 
   mm = gsap.matchMedia();
   mm.add({ mobile: '(max-width: 767px)', desktop: '(min-width: 768px)' }, (c) => {
-    const L = c.conditions?.mobile ? LAYOUT.mobile : LAYOUT.desktop;
-
-    // Statik o'lchamlar (CSS o'zgaruvchilari orqali)
-    el.style.setProperty('--fork-h', `${L.fork.h}vh`);
-    el.style.setProperty('--spiral-h', `${L.spiral.h}vh`);
-    el.style.setProperty('--plate-w', `min(${L.plate.w}vw, ${L.plate.maxH * 1.5}vh)`);
-    ingredients.forEach((ing) => el.style.setProperty(`--s-${ing.key}`, `${L.ing[ing.key].s}vh`));
-
-    const center = { xPercent: -50, yPercent: -50, left: '50%', top: '50%' };
-    gsap.set(q('.fork-wrap'), { ...center, x: () => vw(L.fork.x), y: () => vh(L.fork.y) });
-    gsap.set(q('.spiral-wrap'), center);
-    gsap.set(q('.plate-wrap'), center);
-    gsap.set(q('.ing'), center);
-
     const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' } });
+    const frameTo = (f: number, at: number, duration: number) =>
+      tl.to(play, { f, duration, ease: 'none', onUpdate: () => draw() }, at);
 
-    // ── 01 → 02: krem parda ko'tariladi, vilka chiqib ketadi, ugra spiralga yoyiladi
-    tl.to(q('.ch1'), { y: () => -vh(16), opacity: 0, duration: 1.4, ease: 'power2.in' }, 0)
+    // ── 01 → 02: krem parda ko'tariladi, ugra vilkadan sirpanib tushadi va eshiladi
+    tl.to(q('.ch1'), { y: () => -window.innerHeight * 0.16, opacity: 0, duration: 1.4, ease: 'power2.in' }, 0)
       .to(q('.scroll-hint'), { opacity: 0, y: 20, duration: 0.5 }, 0)
       .to(q('.glow'), { opacity: 0, scale: 1.4, duration: 1.6 }, 0.2)
       .fromTo(q('.cream'), { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 2.2, ease: 'power3.inOut' }, 0.35)
-      .to(q('.fork-wrap'), { x: () => vw(L.fork.x + 8), y: () => -vh(140), rotate: -16, autoAlpha: 0, duration: 2.3, ease: 'power3.in' }, 0.3)
-      .fromTo(
-        q('.spiral-wrap'),
-        { x: () => vw(L.fork.x - 4), y: () => vh(L.fork.y + 4), scale: 0.32, rotate: 28, opacity: 0, clipPath: 'inset(-12% -80% 100% -80%)' },
-        { x: () => vw(L.spiral.x), y: () => vh(L.spiral.y), scale: 1, rotate: 0, opacity: 1, clipPath: 'inset(-12% -80% -12% -80%)', duration: 2.5, ease: 'power3.inOut', immediateRender: true },
-        0.75,
-      )
       .fromTo(q('.ch2 .split-char'), { yPercent: 115, rotateX: -75, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.035, duration: 1.1, ease: 'expo.out', immediateRender: true }, 2.05);
+    frameTo(A - 1, 0.15, 3.1);
 
-    // ── 02: ingredientlar baleti — markazdan 3D'da uchib chiqadi, yorliqlar chiziladi
-    ingredients.forEach((ing, i) => {
-      const p = L.ing[ing.key];
-      const rx = gsap.utils.random(-60, 60, 1);
-      const ry = gsap.utils.random(-70, 70, 1);
-      tl.fromTo(
-        q(`.ing-${ing.key}`),
-        { x: () => vw(p.x * 0.15), y: () => vh(L.spiral.y + p.y * 0.2), z: -600, scale: 0.15, rotateX: rx, rotateY: ry, rotateZ: gsap.utils.random(-90, 90), opacity: 0, filter: 'blur(10px)' },
-        { x: () => vw(p.x), y: () => vh(p.y), z: 0, scale: 1, rotateX: 0, rotateY: 0, rotateZ: 0, opacity: 1, filter: 'blur(0px)', duration: 2, ease: 'expo.out', immediateRender: true },
-        2.45 + i * 0.16,
-      );
-      tl.fromTo(q(`.ing-${ing.key} .tag-path`), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.9, ease: 'power2.inOut', immediateRender: true }, 3.5 + i * 0.14)
-        .fromTo(q(`.ing-${ing.key} .tag-text`), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.8, ease: 'expo.out', immediateRender: true }, 3.85 + i * 0.14);
-    });
-    tl.fromTo(q('.spiral-tag .tag-path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.9, immediateRender: true }, 3.3)
-      .fromTo(q('.spiral-tag .tag-text'), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.8, ease: 'expo.out', immediateRender: true }, 3.6)
-      .to(q('.spiral-img'), { rotate: -4, scale: 1.04, duration: 3, ease: 'sine.inOut' }, 3);
+    // ── 02: ingredientlar baleti — yorliq chiziqlari chiziladi, matn ko'tariladi
+    if (!c.conditions?.mobile) {
+      gsap.utils.toArray<HTMLElement>(q('.tag')).forEach((tag, i) => {
+        tl.fromTo(tag.querySelector('.tag-path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: 'power2.inOut', immediateRender: true }, 3.3 + i * 0.12)
+          .fromTo(tag.querySelector('.tag-dot'), { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(3)', immediateRender: true }, 3.25 + i * 0.12)
+          .fromTo(tag.querySelector('.tag-text'), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.8, ease: 'expo.out', immediateRender: true }, 3.6 + i * 0.12);
+      });
+    }
+    // Balet paytida sahna sekin "aylanadi" (kadr o'zgarmaydi — yorliqlar o'z joyida qoladi)
+    tl.fromTo(q('.seq-ballet'), { rotateY: 0, scale: 1 }, { rotateY: -7, scale: 1.03, duration: 2.4, ease: 'sine.inOut' }, 3.1);
+    // Kompyuterda spiral sarlavhaga tegmasligi uchun o'ngroqqa suriladi, likopcha yana markazga qaytadi
+    if (!c.conditions?.mobile) {
+      tl.fromTo(q('.seq-shift'), { x: 0 }, { x: () => window.innerWidth * 0.1, duration: 1.8, ease: 'power2.inOut' }, 1.3)
+        .to(q('.seq-shift'), { x: 0, duration: 1.8, ease: 'power2.inOut' }, 5.7);
+    }
 
-    // ── 02 → 03: hammasi likopchaga yig'iladi
-    tl.to(q('.tag'), { opacity: 0, duration: 0.5 }, 6)
-      .to(q('.ch2 .split-char'), { yPercent: -115, opacity: 0, stagger: 0.012, duration: 0.7, ease: 'power3.in' }, 6)
-      .to(q('.spiral-wrap'), { y: () => vh(L.plate.y - 2), scaleY: 0.22, scaleX: 0.75, opacity: 0, duration: 1.9, ease: 'power3.in' }, 6.25);
-    ingredients.forEach((ing, i) => {
-      tl.to(q(`.ing-${ing.key}`), { x: () => vw(gsap.utils.random(-6, 6)), y: () => vh(L.plate.y - 4), scale: 0.22, rotateZ: gsap.utils.random(-140, 140), opacity: 0, duration: 1.7, ease: 'power2.in' }, 6.15 + i * 0.07);
-    });
-    tl.fromTo(
-      q('.plate-wrap'),
-      { x: 0, y: () => vh(75), scale: 0.82, rotateX: 42, opacity: 0 },
-      { y: () => vh(L.plate.y), scale: 1, rotateX: 0, opacity: 1, duration: 2.5, ease: 'expo.out', immediateRender: true },
-      7.0,
-    )
-      .fromTo(q('.ch3-meta'), { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.12, duration: 1, ease: 'expo.out', immediateRender: true }, 7.35)
-      .fromTo(q('.ch3-title .split-char'), { yPercent: 115, rotateX: -80, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.022, duration: 1.2, ease: 'expo.out', immediateRender: true }, 7.55)
-      .fromTo(q('.ch3-cta'), { opacity: 0, y: 30, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 1.2, ease: 'back.out(1.6)', immediateRender: true }, 8.5)
+    // ── 02 → 03: yorliqlar ketadi, spiral aylanib likopchaga o'raladi
+    tl.to(q('.tag'), { opacity: 0, duration: 0.5 }, 5.5)
+      .to(q('.seq-ballet'), { rotateY: 0, scale: 1, duration: 1.2, ease: 'sine.inOut' }, 5.5)
+      .to(q('.ch2 .split-char'), { yPercent: -115, opacity: 0, stagger: 0.012, duration: 0.7, ease: 'power3.in' }, 5.6);
+    frameTo(last, 5.7, 2.9);
+    tl.fromTo(q('.ch3-meta'), { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.12, duration: 1, ease: 'expo.out', immediateRender: true }, 7.0)
+      .fromTo(q('.ch3-title .split-char'), { yPercent: 115, rotateX: -80, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.022, duration: 1.2, ease: 'expo.out', immediateRender: true }, 7.2)
+      .fromTo(q('.ch3-cta'), { opacity: 0, y: 30, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 1.2, ease: 'back.out(1.6)', immediateRender: true }, 8.4)
       .to({}, { duration: 0.8 });
 
     const titles = ['', t('story.ch2Header'), t('story.ch3Eyebrow')];
-    gsap.utils.toArray<HTMLElement>(q('.tag-path')).forEach((p) => p.setAttribute('pathLength', '1'));
-
     const st = useMotion().ScrollTrigger.create({
       trigger: el,
       start: 'top top',
-      end: () => `+=${window.innerHeight * (c.conditions?.mobile ? 3.4 : 3.8)}`,
+      end: () => `+=${window.innerHeight * (c.conditions?.mobile ? 3.6 : 4)}`,
       pin: true,
-      scrub: reduced ? true : 1.1,
+      scrub: reduced ? true : 1,
       animation: tl,
       invalidateOnRefresh: true,
       onUpdate(self) {
         const p = self.progress;
-        const ch = p < 0.18 ? 0 : p < 0.64 ? 1 : 2;
+        const ch = p < 0.18 ? 0 : p < 0.62 ? 1 : 2;
         if (chapter.value !== ch) chapter.value = ch;
         headerTone.value = p < 0.14 ? 'light' : 'dark';
         headerTitle.value = titles[ch] ?? '';
@@ -186,46 +207,30 @@ function build() {
       },
     });
 
-    // Sichqoncha parallaksi: har qatlam o'z chuqurligida, 3D egilish bilan
+    // Sichqoncha parallaksi: sahna 3D'da ozgina egiladi, nur fon bilan birga suriladi
     if (!reduced && window.matchMedia('(pointer: fine)').matches) {
-      const qt = (sel: string, prop: string, dur = 1.2) => gsap.quickTo(q(sel), prop, { duration: dur, ease: 'power3.out' });
-      const forkRY = qt('.fork-tilt', 'rotateY');
-      const forkRX = qt('.fork-tilt', 'rotateX');
-      const plateRY = qt('.plate-tilt', 'rotateY');
-      const plateRX = qt('.plate-tilt', 'rotateX');
-      const spiralX = qt('.spiral-tilt', 'x', 1.6);
-      const glowX = qt('.glow', 'xPercent', 2);
-      const ingMoves = ingredients.map((ing) => ({
-        ing,
-        x: qt(`.ing-${ing.key} .ing-tilt`, 'x', 1.4),
-        y: qt(`.ing-${ing.key} .ing-tilt`, 'y', 1.4),
-        r: qt(`.ing-${ing.key} .ing-tilt`, 'rotateY', 1.4),
-      }));
+      const rx = gsap.quickTo(q('.seq-tilt'), 'rotateX', { duration: 1.4, ease: 'power3.out' });
+      const ry = gsap.quickTo(q('.seq-tilt'), 'rotateY', { duration: 1.4, ease: 'power3.out' });
+      const tx = gsap.quickTo(q('.seq-tilt'), 'x', { duration: 1.6, ease: 'power3.out' });
+      const glowX = gsap.quickTo(q('.glow'), 'xPercent', { duration: 2, ease: 'power3.out' });
       const onMove = (e: PointerEvent) => {
         const nx = (e.clientX / window.innerWidth) * 2 - 1;
         const ny = (e.clientY / window.innerHeight) * 2 - 1;
-        forkRY(nx * 10); forkRX(-ny * 7);
-        plateRY(nx * 7); plateRX(-ny * 6);
-        spiralX(nx * 14);
+        ry(nx * 6); rx(-ny * 4); tx(nx * 10);
         glowX(nx * 12);
-        ingMoves.forEach(({ ing, x, y, r }) => { x(nx * 26 * ing.depth); y(ny * 20 * ing.depth); r(nx * 18 * ing.depth); });
       };
       window.addEventListener('pointermove', onMove);
       return () => { window.removeEventListener('pointermove', onMove); st.kill(); };
     }
     return () => st.kill();
   });
-
-  // Ingredientlarning doimiy "nafas olishi" (scroll qatlamiga tegmaydi)
-  if (!reduced) {
-    gsap.utils.toArray<HTMLElement>(q('.ing-float')).forEach((f, i) => {
-      gsap.to(f, { y: gsap.utils.random(-14, -6), rotate: gsap.utils.random(-6, 6), duration: gsap.utils.random(2.6, 4), ease: 'sine.inOut', yoyo: true, repeat: -1, delay: i * 0.3 });
-    });
-  }
 }
 
 onMounted(() => {
   const { gsap } = useMotion();
+  resize();
+  loadFrames();
+  window.addEventListener('resize', resize);
   ctx = gsap.context(() => {
     build();
     if (introDone.value) playEntrance();
@@ -240,6 +245,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', resize);
   mm?.revert();
   ctx?.revert();
 });
@@ -249,7 +255,7 @@ onBeforeUnmount(() => {
   <section id="top" ref="root" class="story relative h-[100svh] w-full overflow-hidden" :aria-label="t('story.ch1Eyebrow')">
     <!-- Fonlar -->
     <div class="grain absolute inset-0 overflow-hidden bg-wine">
-      <div class="glow absolute top-1/2 left-[62%] size-[90vmin] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+      <div class="glow absolute top-[40%] left-[68%] size-[90vmin] -translate-x-1/2 -translate-y-1/2 rounded-full" />
     </div>
     <div class="cream absolute inset-0 bg-cream" style="clip-path: inset(100% 0% 0% 0%)" />
 
@@ -275,7 +281,7 @@ onBeforeUnmount(() => {
       <p class="ch1-eyebrow eyebrow mb-5 md:mb-7" data-reveal>{{ t('story.ch1Eyebrow') }}</p>
       <SplitText tag="h1" :text="t('story.ch1Title')" class="ch1-title display text-[clamp(3rem,6vw,6.6rem)]" />
       <SplitText tag="p" :text="t('story.ch1Text')" class="ch1-text mt-6 font-serif text-xl leading-snug opacity-90 md:mt-8 md:text-2xl" />
-      <div class="ch1-cta mt-7 md:mt-9" data-reveal>
+      <div class="ch1-cta relative z-30 mt-7 md:mt-9" data-reveal>
         <RButton :label="t('story.ch1Cta')" to="#menu" variant="cream" />
       </div>
     </div>
@@ -286,7 +292,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 03 sarlavha va CTA -->
-    <div class="ch3 pointer-events-none absolute inset-x-0 top-[12vh] z-10 px-6 text-center text-ink md:top-[11vh]">
+    <div class="ch3 pointer-events-none absolute inset-x-0 top-[12vh] z-30 px-6 text-center text-ink md:top-[11vh]">
       <p class="ch3-meta font-serif text-lg italic opacity-0">03</p>
       <p class="ch3-meta eyebrow mt-1 opacity-0">{{ t('story.ch3Eyebrow') }}</p>
       <SplitText tag="h2" chars :text="t('story.ch3Title')" class="ch3-title display mt-3 text-[clamp(2.3rem,5.6vw,5.8rem)]" />
@@ -295,50 +301,27 @@ onBeforeUnmount(() => {
       <RButton :label="t('story.ch3Cta')" to="#visit" variant="outline-ink" size="lg" />
     </div>
 
-    <!-- Sahna (3D) -->
+    <!-- Sahna: ugra harakati (video kadrlari) -->
     <div class="scene pointer-events-none absolute inset-0 z-20">
-      <div class="fork-wrap absolute">
-        <div class="fork-intro">
-          <div class="fork-float">
-            <div class="fork-tilt relative">
-              <img src="/images/home/fork.webp" alt="" class="fork-img" width="847" height="1125" fetchpriority="high" draggable="false">
-              <span class="drip" />
-            </div>
+      <div class="seq-intro absolute inset-0">
+        <div class="seq-float absolute inset-0">
+          <div class="seq-tilt absolute inset-0">
+            <div class="seq-shift absolute inset-0"><div class="seq-ballet absolute inset-0">
+              <canvas ref="canvas" class="absolute inset-0 h-full w-full" aria-hidden="true" />
+              <!-- Yorliqlar kadr bilan birga egiladi -->
+              <div v-for="l in LABELS" :key="l.key" class="tag hidden md:block" :class="`tag-${l.side}`" :style="labelPos(l)">
+                <svg class="tag-svg" viewBox="0 0 180 40" preserveAspectRatio="none"><path class="tag-path" pathLength="1" d="M0 38 L34 4 L180 4" /></svg>
+                <span class="tag-dot" />
+                <span class="tag-label"><span class="tag-text">{{ t(`story.${l.key}`) }}</span></span>
+              </div>
+            </div></div>
           </div>
-        </div>
-      </div>
-
-      <div class="spiral-wrap absolute">
-        <div class="spiral-tilt relative">
-          <img src="/images/home/spiral.webp" alt="" class="spiral-img" width="338" height="1300" draggable="false">
-          <div class="tag spiral-tag tag-l hidden md:block" style="right: 70%; top: 62%">
-            <svg class="tag-svg" viewBox="0 0 180 40" preserveAspectRatio="none"><path class="tag-path" d="M0 38 L34 4 L180 4" /></svg>
-            <span class="tag-label"><span class="tag-text">{{ t('story.noodles') }}</span></span>
-          </div>
-        </div>
-      </div>
-
-      <div v-for="ing in ingredients" :key="ing.key" class="ing absolute" :class="`ing-${ing.key}`">
-        <div class="ing-float">
-          <div class="ing-tilt">
-            <img :src="`/images/home/${ing.key}.webp`" alt="" class="ing-img" :style="{ height: `var(--s-${ing.key})` }" draggable="false">
-          </div>
-        </div>
-        <div class="tag hidden md:block" :class="`tag-${ing.side}`">
-          <svg class="tag-svg" viewBox="0 0 180 40" preserveAspectRatio="none"><path class="tag-path" d="M0 38 L34 4 L180 4" /></svg>
-          <span class="tag-label"><span class="tag-text">{{ t(`story.${ing.key}`) }}</span></span>
-        </div>
-      </div>
-
-      <div class="plate-wrap absolute">
-        <div class="plate-tilt">
-          <img src="/images/home/plate.webp" alt="" class="plate-img" width="1536" height="1024" draggable="false">
         </div>
       </div>
     </div>
 
     <!-- Pastga suring -->
-    <div class="scroll-hint pointer-events-none absolute bottom-7 left-1/2 z-30 hidden md:flex -translate-x-1/2 flex-col items-center gap-3 text-cream" data-reveal>
+    <div class="scroll-hint pointer-events-none absolute bottom-7 left-1/2 z-30 hidden -translate-x-1/2 flex-col items-center gap-3 text-cream md:flex" data-reveal>
       <span class="eyebrow opacity-70">{{ t('story.scroll') }}</span>
       <span class="hint-line relative block h-10 w-px overflow-hidden bg-cream/25"><span class="absolute inset-x-0 top-0 h-1/2 bg-cream" /></span>
     </div>
@@ -346,56 +329,28 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.scene { perspective: 1400px; transform-style: preserve-3d; }
+.scene { perspective: 1600px; }
+.seq-tilt, .seq-shift, .seq-ballet { transform-style: preserve-3d; will-change: transform; }
 /* JS ishga tushguncha keyingi boblar ko'rinmaydi (birinchi kadrda "sakrash" bo'lmasin) */
-.spiral-wrap, .plate-wrap, .ing, .tag-text, .ch2 :deep(.split-char), .ch3-title :deep(.split-char) { opacity: 0; }
-.fork-wrap { left: 50%; top: 50%; transform: translate(calc(-50% + 21vw), calc(-50% - 9vh)); }
-@media (max-width: 767px) { .fork-wrap { transform: translate(calc(-50% + 16vw), calc(-50% + 24vh)); } }
+.tag-text, .ch2 :deep(.split-char), .ch3-title :deep(.split-char) { opacity: 0; }
 .glow {
   background: radial-gradient(circle, rgb(170 60 52 / 0.55), rgb(106 26 28 / 0) 62%);
   filter: blur(8px);
 }
-.fork-img { height: var(--fork-h, 92vh); width: auto; max-width: none; filter: drop-shadow(0 40px 50px rgb(30 4 6 / 0.45)); }
-.fork-tilt, .plate-tilt, .ing-tilt { transform-style: preserve-3d; will-change: transform; }
-.drip {
-  position: absolute;
-  left: 23.6%;
-  top: 95.5%;
-  width: 0.9vh;
-  height: 1.6vh;
-  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-  background: radial-gradient(circle at 35% 35%, #e0503c, #9b1c14 70%);
-  transform-origin: 50% 0;
-  opacity: 0;
-}
-.spiral-img { height: var(--spiral-h, 84vh); width: auto; max-width: none; filter: drop-shadow(0 30px 40px rgb(60 30 10 / 0.18)); }
-.plate-img {
-  width: var(--plate-w, 64vw);
-  max-width: none;
-  height: auto;
-  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 86%, transparent 100%);
-  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 86%, transparent 100%);
-}
-.ing-img {
-  width: auto;
-  max-width: none;
-  pointer-events: auto;
-  filter: drop-shadow(0 22px 26px rgb(60 30 10 / 0.22));
-  transition: transform 0.9s var(--ease-out-expo), filter 0.9s var(--ease-out-expo);
-}
-.ing-img:hover { transform: scale(1.12) rotate(-8deg); filter: drop-shadow(0 34px 34px rgb(60 30 10 / 0.3)); }
 
-/* Yorliqlar: chiziq chiziladi, matn uning ustida */
-.tag { position: absolute; top: 40%; width: 13rem; height: 2.5rem; color: var(--color-ink); }
-.tag-r { left: 82%; }
-.tag-l { right: 82%; }
+/* Yorliqlar: nuqtadan chiziq chiqadi, matn uning ustida */
+.tag { position: absolute; width: 11rem; height: 2.4rem; margin-top: -2.4rem; color: var(--color-ink); }
+.tag-l { margin-left: -11rem; }
 .tag-l .tag-svg { transform: scaleX(-1); }
 .tag-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .tag-path { fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0.7; }
-.tag-label { position: absolute; bottom: calc(100% - 0.35rem); overflow: hidden; white-space: nowrap; font-family: var(--font-serif); font-style: italic; font-size: 1.2rem; }
-.tag-r .tag-label { left: 3.4rem; }
-.tag-l .tag-label { right: 3.4rem; }
-.tag-text { display: inline-block; }
+.tag-dot { position: absolute; bottom: -3px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; transform: scale(0); }
+.tag-r .tag-dot { left: -3px; }
+.tag-l .tag-dot { right: -3px; }
+.tag-label { position: absolute; bottom: calc(100% - 0.35rem); overflow: hidden; white-space: nowrap; font-family: var(--font-serif); font-style: italic; font-size: 1.15rem; }
+.tag-r .tag-label { left: 2.8rem; }
+.tag-l .tag-label { right: 2.8rem; }
+.tag-text { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; background: color-mix(in oklab, var(--color-cream, #f2ece2) 62%, transparent); backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); }
 
 .hint-line > span { animation: hint 2.2s var(--ease-in-out-quart) infinite; }
 @keyframes hint {
