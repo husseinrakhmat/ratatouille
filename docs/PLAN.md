@@ -16,11 +16,11 @@
 
 ## Bosqichlar
 0. **Poydevor** ✅ — monorepo, Nuxt, NestJS, Drizzle sxema, 4 til, CI.
-1. **Menyu** — admin: kategoriya/taom/rasm (Supabase Storage), ommaviy menyu sahifasi.
-2. **Joy band qilish** — mijoz formasi, admin tasdiqlaydi va stol biriktiradi, ikki marta band qilinishdan himoya.
-3. **Onlayn buyurtma** — savat, checkout, buyurtma holati sahifasi.
-4. **Oshxona ekrani (KDS)** — yangi buyurtmalar Realtime'da, holat: qabul → tayyorlanmoqda → tayyor.
-5. **Auth va rollar** — telefon OTP / Telegram login; mijoz, xodim, admin.
+1. **Mijoz sayti** — menyu, savat, checkout (naqd), buyurtma holati, joy band qilish. Batafsil: [SPEC.md](./SPEC.md).
+2. **Admin panel** — menyu boshqaruvi (kategoriya/taom/rasm, Supabase Storage), band qilishlarni tasdiqlash va stol biriktirish.
+3. **Oshxona ekrani (KDS)** — yangi buyurtmalar Realtime'da, holat: qabul → tayyorlanmoqda → tayyor.
+4. **Xodimlar logini va rollar** — xodim, admin.
+5. **Mijoz logini** — Telegram login, buyurtmalar tarixi.
 6. **To'lov** — Click, Payme, naqd.
 7. **Telegram bot** (grammY) — menyu, buyurtma, holat bildirishnomalari, keyin Mini App.
 8. **Mobil ilova** (Flutter) — Swagger'dan yaratilgan API mijozi.
