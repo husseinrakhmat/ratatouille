@@ -23,5 +23,16 @@ export default defineNuxtPlugin((nuxtApp) => {
   gsap.ticker.lagSmoothing(0);
 
   nuxtApp.hook('app:mounted', () => document.documentElement.classList.add('motion-ready'));
+  // Shriftlar kech yuklansa matn balandligi o'zgaradi — scroll nuqtalarini qayta o'lchaymiz
+  document.fonts?.ready.then(() => ScrollTrigger.refresh());
+  // Sahifa almashganda yuqoridan boshlaymiz va ScrollTrigger o'lchamlarini yangilaymiz
+  nuxtApp.hook('page:finish', () => {
+    lenis.scrollTo(0, { immediate: true, force: true });
+    requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+      const hash = window.location.hash;
+      if (hash && document.querySelector(hash)) setTimeout(() => lenis.scrollTo(hash, { duration: 1.4 }), 250);
+    });
+  });
   return { provide: { lenis, gsap, ScrollTrigger, reducedMotion: reduced } };
 });

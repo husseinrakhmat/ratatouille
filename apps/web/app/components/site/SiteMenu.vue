@@ -8,6 +8,7 @@ const root = ref<HTMLElement>();
 const items = computed(() => [
   { label: t('nav.home'), to: '#top' },
   { label: t('nav.menu'), to: '#menu' },
+  { label: t('nav.blog'), to: '/blog' },
   { label: t('nav.reserve'), to: '#visit' },
   { label: t('nav.contact'), to: '#contact' },
 ]);
@@ -33,10 +34,10 @@ watch(open, (v) => {
   }
 });
 
+const { hrefFor, follow } = useNav();
 function go(to: string) {
   open.value = false;
-  const { lenis } = useMotion();
-  setTimeout(() => lenis.scrollTo(to === '#top' ? 0 : to, { duration: 1.6 }), 500);
+  setTimeout(() => follow(to), 500);
 }
 
 function onKey(e: KeyboardEvent) {
@@ -59,7 +60,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       <a
         v-for="(item, i) in items"
         :key="item.to"
-        :href="item.to"
+        :href="hrefFor(item.to)"
         class="menu-link group flex items-baseline gap-5"
         data-cursor="link"
         @click.prevent="go(item.to)"

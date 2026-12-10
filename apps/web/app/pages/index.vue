@@ -15,6 +15,10 @@ const tone = useHeaderTone();
 const chapter = useStoryChapter();
 let ctx: gsap.Context | undefined;
 onMounted(() => {
+  // Blogdan qaytganda: hikoya boshidan, vino fonda
+  tone.value = 'light';
+  chapter.value = 0;
+  useHeaderTitle().value = '';
   const { gsap, ScrollTrigger } = useMotion();
   // Footer app.vue'da sahifadan keyin mount bo'ladi, shuning uchun bir kadr kutamiz
   requestAnimationFrame(() => {
