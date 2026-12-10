@@ -1,0 +1,24 @@
+/** Sahifalar o'rtasida bo'lishiladigan harakat holati. */
+export const useIntroDone = () => useState('intro-done', () => false);
+
+/** 0: lag'mon (vino fon), 1: ingredientlar, 2: durdona, 3: hikoyadan keyingi bo'limlar. */
+export const useStoryChapter = () => useState('story-chapter', () => 0);
+
+/** Header ohangi: vino fonda "light" (krem matn), krem fonda "dark". */
+export const useHeaderTone = () => useState<'light' | 'dark'>('header-tone', () => 'light');
+
+/** Header o'rtasidagi bob nomi (bo'sh bo'lsa navigatsiya ko'rsatiladi). */
+export const useHeaderTitle = () => useState('header-title', () => '');
+
+export const useMenuOpen = () => useState('menu-open', () => false);
+
+/** Nuxt plugin'idagi GSAP/Lenis; faqat brauzerda (onMounted ichida) chaqiring. */
+export function useMotion() {
+  const { $gsap, $ScrollTrigger, $lenis, $reducedMotion } = useNuxtApp();
+  return {
+    gsap: $gsap as typeof import('gsap').gsap,
+    ScrollTrigger: $ScrollTrigger as typeof import('gsap/ScrollTrigger').ScrollTrigger,
+    lenis: $lenis as import('lenis').default,
+    reduced: $reducedMotion as boolean,
+  };
+}
