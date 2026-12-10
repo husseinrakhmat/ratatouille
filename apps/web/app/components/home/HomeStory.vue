@@ -1,14 +1,13 @@
 <script setup lang="ts">
 /**
- * Bosh sahifa hikoyasi — referens videodagidek bitta uzluksiz harakat.
- *
- * Tuzilish (videoning o'zidagi kabi):
- *   - "Sahna" (canvas) ekranga yopishib turadi (sticky) va scroll'ga qarab AI video kadrlarini chizadi:
- *     vilkadagi lag'mon → ugra yechilib spiralga aylanadi → spiral likopchaga o'raladi.
- *   - Matnli bo'limlar esa odatdagidek scroll bo'ladi: vino hero yuqoriga ketadi, ostidan krem bo'lim chiqadi.
- *   - Ingredient yorliqlari va 3-bob sarlavhasi sahna ichida, kadr raqamiga bog'langan.
- * Kadrlar ko'k fonda yaratilgan va fon olib tashlangan (shaffof WebP), shuning uchun ugra
- * vino fonda ham, krem fonda ham ko'rinadi.
+ * Bosh sahifa hikoyasi — scroll bilan boshqariladigan 3 bob (sahna mahkamlanadi):
+ *   01 Lag'mon   — vino fon, vilkadagi lag'mon;
+ *   02 Baleti    — krem parda ko'tariladi, ugra vilkadan sirpanib tushadi, eshilib spiralga aylanadi,
+ *                  ingredientlar portlab chiqadi;
+ *   03 Durdona   — spiral aylanib, likopchaga o'ralib tushadi, "Stolingiz sizni kutmoqda".
+ * Ugraning harakati — AI video kadrlari (ko'k fonda yaratilgan, fon olib tashlangan, shaffof WebP).
+ * Kadrlar canvas'da scroll'ga qarab chiziladi: oldinga scroll — oldinga, orqaga — orqaga.
+ * Qatlamlar: tashqi element — kirish animatsiyasi, ichki — "suzish", eng ichki — sichqoncha parallaksi.
  */
 const { t } = useI18n();
 const introDone = useIntroDone();
@@ -16,97 +15,82 @@ const chapter = useStoryChapter();
 const headerTitle = useHeaderTitle();
 const headerTone = useHeaderTone();
 
-/** Kadrlar: 1-bo'lak (vilka → spiral) va 3-bo'lak (spiral → likopcha). */
-const SEQ = { count: 0, src: (i: number) => `/images/home/seq/${String(i).padStart(3, '0')}.webp`, w: 1280, h: 720 };
-/** Kadr chegaralari: [0, A) — 1-bo'lak, [A, count) — likopchaga tushish. */
-const SPLIT = 0;
+/** Kadrlar: [0, SEQ.split) — vilka → spiral, [SEQ.split, SEQ.count) — spiral → likopcha. */
+const SEQ = { count: 121, split: 61, w: 1280, h: 720, src: (i: number) => `/images/home/seq/${String(i).padStart(3, '0')}.webp` };
 
-/** Ingredient yorliqlari: kadrdagi nisbiy nuqta (x, y) va qaysi tomonga yoziladi. */
+/** Ingredient yorliqlari: 1-bo'lakning oxirgi kadridagi nuqta (0..1) va yozuv tomoni. */
 const LABELS = [
-  { key: 'beef', x: 0.378, y: 0.272, side: 'l' },
-  { key: 'tomato', x: 0.407, y: 0.46, side: 'l' },
-  { key: 'noodles', x: 0.455, y: 0.7, side: 'l' },
-  { key: 'chili', x: 0.672, y: 0.33, side: 'r' },
-  { key: 'pepper', x: 0.575, y: 0.52, side: 'r' },
-  { key: 'garlic', x: 0.607, y: 0.81, side: 'r' },
+  { key: 'noodles', x: 0.459, y: 0.367, side: 'l' },
+  { key: 'tomato', x: 0.406, y: 0.456, side: 'l' },
+  { key: 'beef', x: 0.403, y: 0.883, side: 'l' },
+  { key: 'chili', x: 0.698, y: 0.3, side: 'r' },
+  { key: 'pepper', x: 0.583, y: 0.56, side: 'r' },
+  { key: 'garlic', x: 0.625, y: 0.81, side: 'r' },
 ] as const;
-
-/**
- * Scroll vaqt chizig'i (0..1, butun hikoya bo'ylab). Referens videoning kadrlariga moslangan:
- * hero 0–0.04 tinch; 1-bo'lak 0.04–0.40; balet 0.40–0.64; likopcha 0.64–0.90; oxiri — tinch.
- */
-const T = { seg1: [0.04, 0.4], ballet: [0.4, 0.64], seg3: [0.64, 0.9] } as const;
 
 const root = ref<HTMLElement>();
 const canvas = ref<HTMLCanvasElement>();
-const stage = ref<HTMLElement>();
-const progress = ref(0);
-const isMobile = ref(false);
+const dotsActive = computed(() => Math.min(chapter.value, 2));
+const chapterNo = computed(() => String(Math.min(chapter.value, 2) + 1).padStart(2, '0'));
 
 let ctx: gsap.Context | undefined;
-const frames: (HTMLImageElement | null)[] = [];
+let mm: gsap.MatchMedia | undefined;
+
+// ── Kadrlar (canvas) ──────────────────────────────────────────────
+const play = { f: 0 }; // timeline shu qiymatni suradi
+const frames: HTMLImageElement[] = [];
 let drawn = -1;
-let box = { x: 0, y: 0, w: 0, h: 0 };
+let mobile = false;
+const box = reactive({ x: 0, y: 0, w: 0, h: 0 });
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const range = (p: number, a: number, b: number) => clamp01((p - a) / (b - a));
-
-/** Scroll progressidan kadr raqami. */
-function frameAt(p: number) {
-  if (!SEQ.count) return 0;
-  const a = SPLIT || SEQ.count;
-  if (p < T.seg3[0]) return Math.round(range(p, T.seg1[0], T.seg1[1]) * (a - 1));
-  return a + Math.round(range(p, T.seg3[0], T.seg3[1]) * (SEQ.count - a - 1));
-}
-
-/** Kadr ekranda qayerga chiziladi: kompyuterda "cover", telefonda kattalashtirib, fokus nuqtasi bilan. */
-function layout(p: number) {
+/** Kadr ekranda qayerga chiziladi. Kompyuter: "cover". Telefon: kattaroq, fokus vilkadan markazga suriladi. */
+function layout() {
   const c = canvas.value!;
   const cw = c.clientWidth;
   const ch = c.clientHeight;
-  if (!isMobile.value) {
+  if (!mobile) {
     const s = Math.max(cw / SEQ.w, ch / SEQ.h);
-    box = { w: SEQ.w * s, h: SEQ.h * s, x: (cw - SEQ.w * s) / 2, y: (ch - SEQ.h * s) / 2 };
+    Object.assign(box, { w: SEQ.w * s, h: SEQ.h * s, x: (cw - SEQ.w * s) / 2, y: (ch - SEQ.h * s) / 2 });
     return;
   }
-  // Telefon: kadr kengligi ekrandan ~2.2 marta katta; fokus vilkadan (0.68) markazga (0.5) suriladi
-  const w = cw * 2.25;
+  const k = SEQ.split ? Math.min(1, play.f / (SEQ.split - 1)) : 0;
+  // Likopcha bosqichida kadr kichrayadi, likopcha ekranga to'liq sig'adi
+  const p = SEQ.split ? Math.max(0, Math.min(1, (play.f - SEQ.split + 1) / (SEQ.count - SEQ.split))) : 0;
+  const e = p * p * (3 - 2 * p);
+  const w = cw * (2.3 - 0.95 * e);
   const h = (w * SEQ.h) / SEQ.w;
-  const fx = 0.68 - 0.18 * range(p, T.seg1[0], T.seg1[1] * 0.8);
-  const cy = ch * (0.66 - 0.12 * range(p, T.seg1[0], T.seg1[1]) + 0.06 * range(p, T.seg3[0], T.seg3[1]));
-  box = { w, h, x: cw / 2 - fx * w, y: cy - h / 2 };
+  const fx = 0.64 - 0.14 * Math.min(1, k * 1.4);
+  const cy = ch * (0.68 - 0.16 * k + 0.04 * e);
+  Object.assign(box, { w, h, x: cw / 2 - fx * w, y: cy - h / 2 });
 }
 
 function draw(force = false) {
   const c = canvas.value;
   if (!c || !SEQ.count) return;
-  const p = progress.value;
-  let i = frameAt(p);
-  // Yuklanmagan bo'lsa, eng yaqin yuklangan kadrni chizamiz (scroll "qotib" qolmasin)
-  let j = i;
-  while (j > 0 && !frames[j]?.complete) j--;
-  if (!frames[j]?.complete) return;
-  i = j;
-  if (i === drawn && !force) return;
+  // Hali yuklanmagan bo'lsa — eng yaqin yuklanganini chizamiz (scroll hech qachon "qotmaydi")
+  let i = Math.round(play.f);
+  while (i > 0 && !frames[i]?.complete) i--;
+  const img = frames[i];
+  if (!img?.complete || (i === drawn && !force)) return;
   drawn = i;
+  layout();
   const g = c.getContext('2d')!;
-  layout(p);
-  g.clearRect(0, 0, c.width, c.height);
   const dpr = c.width / c.clientWidth;
-  g.drawImage(frames[i]!, box.x * dpr, box.y * dpr, box.w * dpr, box.h * dpr);
+  g.clearRect(0, 0, c.width, c.height);
+  g.drawImage(img, box.x * dpr, box.y * dpr, box.w * dpr, box.h * dpr);
 }
 
 function resize() {
   const c = canvas.value;
   if (!c) return;
-  isMobile.value = window.innerWidth < 768;
+  mobile = window.innerWidth < 768;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   c.width = Math.round(c.clientWidth * dpr);
   c.height = Math.round(c.clientHeight * dpr);
   draw(true);
 }
 
-/** Kadrlarni yuklash: avval har 6-chisi (tez "qoralama"), keyin qolganlari. */
+/** Avval har 6-kadr (tezkor "qoralama"), keyin qolganlari — 6 ta parallel oqimda. */
 function loadFrames() {
   const order: number[] = [];
   for (let i = 0; i < SEQ.count; i += 6) order.push(i);
@@ -117,7 +101,7 @@ function loadFrames() {
     const i = order[k++]!;
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => { if (Math.abs(i - frameAt(progress.value)) < 8) draw(true); next(); };
+    img.onload = () => { if (Math.abs(i - play.f) < 10) draw(true); next(); };
     img.onerror = next;
     img.src = SEQ.src(i);
     frames[i] = img;
@@ -125,25 +109,17 @@ function loadFrames() {
   for (let n = 0; n < 6; n++) next();
 }
 
-/** Yorliq nuqtasining ekrandagi joyi (kadr koordinatasidan). */
-const labelStyle = (l: (typeof LABELS)[number]) => {
-  void progress.value; // qayta hisoblash uchun
-  return { left: `${box.x + l.x * box.w}px`, top: `${box.y + l.y * box.h}px` };
-};
-
-// Scroll'ga bog'langan ko'rinishlar (0..1)
-const ballet = computed(() => range(progress.value, T.ballet[0] - 0.02, T.ballet[0] + 0.06) * (1 - range(progress.value, T.ballet[1] - 0.03, T.ballet[1] + 0.02)));
-const ch3In = computed(() => range(progress.value, T.seg3[0] + 0.05, T.seg3[0] + 0.15));
-const ctaIn = computed(() => range(progress.value, T.seg3[1] - 0.04, T.seg3[1] + 0.02));
+const labelPos = (l: (typeof LABELS)[number]) => ({ left: `${box.x + l.x * box.w}px`, top: `${box.y + l.y * box.h}px` });
 
 function playEntrance() {
   const { gsap, reduced } = useMotion();
-  const q = gsap.utils.selector(root.value!);
+  const el = root.value!;
+  const q = gsap.utils.selector(el);
   const d = reduced ? 0.01 : 1;
-  gsap.timeline({ defaults: { ease: 'expo.out' } })
-    .set(q('[data-reveal]'), { opacity: 1 })
+  const tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
+  tl.set(q('[data-reveal]'), { opacity: 1 })
     .fromTo(q('.glow'), { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 2.4 * d }, 0)
-    .fromTo(q('.stage-intro'), { x: '30vw', y: '-60vh', rotate: 14, scale: 1.12, filter: 'blur(16px)' }, { x: 0, y: 0, rotate: 0, scale: 1, filter: 'blur(0px)', duration: 2 * d, clearProps: 'filter' }, 0.05)
+    .fromTo(q('.seq-intro'), { x: '30vw', y: '-65vh', rotate: 14, scale: 1.12, filter: 'blur(16px)' }, { x: 0, y: 0, rotate: 0, scale: 1, filter: 'blur(0px)', duration: 2 * d, clearProps: 'filter' }, 0.05)
     .fromTo(q('.ch1-eyebrow'), { letterSpacing: '0.7em', opacity: 0 }, { letterSpacing: '0.22em', opacity: 1, duration: 1.6 * d }, 0.35)
     .fromTo(q('.ch1-title .line-inner'), { yPercent: 108, rotate: 5, transformOrigin: '0% 100%' }, { yPercent: 0, rotate: 0, stagger: 0.11, duration: 1.5 * d }, 0.4)
     .fromTo(q('.ch1-text .line-inner'), { yPercent: 105 }, { yPercent: 0, stagger: 0.08, duration: 1.2 * d }, 0.85)
@@ -151,59 +127,103 @@ function playEntrance() {
     .fromTo(q('.rail'), { opacity: 0, x: (i: number) => (i === 0 ? -20 : 20) }, { opacity: 1, x: 0, duration: 1.2 * d }, 1.1)
     .fromTo(q('.rail-line'), { scaleY: 0 }, { scaleY: 1, duration: 1.4 * d, ease: 'expo.inOut' }, 1.1)
     .fromTo(q('.scroll-hint'), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 1 * d }, 1.4);
+
   if (reduced) return;
-  // Hero'da vilka sekin "nafas oladi" (scroll boshlangach to'xtaydi)
-  gsap.to(q('.stage-float'), { y: -12, duration: 3.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+  // Hero'da vilka sekin "nafas oladi" (videodagi sous tomchisi kadrlarning o'zida)
+  gsap.to(q('.seq-float'), { y: -12, rotate: -0.8, duration: 3.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
 }
 
 function build() {
-  const { gsap, ScrollTrigger, reduced } = useMotion();
-  const q = gsap.utils.selector(root.value!);
-  const titles = ['', t('story.ch2Header'), t('story.ch3Eyebrow')];
+  const { gsap, reduced } = useMotion();
+  const el = root.value!;
+  const q = gsap.utils.selector(el);
+  const A = SEQ.split || SEQ.count;
+  const last = Math.max(SEQ.count - 1, 0);
 
-  ScrollTrigger.create({
-    trigger: root.value,
-    start: 'top top',
-    end: 'bottom bottom',
-    scrub: reduced ? true : 0.6,
-    onUpdate(self) {
-      progress.value = self.progress;
-      const p = self.progress;
-      const ch = p < 0.2 ? 0 : p < T.seg3[0] + 0.04 ? 1 : 2;
-      if (chapter.value !== ch) chapter.value = ch;
-      headerTitle.value = titles[ch] ?? '';
-      draw();
-    },
-    onLeave() { chapter.value = 3; headerTitle.value = ''; },
-    onEnterBack() { chapter.value = 2; headerTitle.value = titles[2] ?? ''; },
-  });
-  // Header ohangi: vino hero header ostidan o'tib bo'lgach — krem
-  ScrollTrigger.create({
-    trigger: q('.hero')[0],
-    start: 'bottom 48px',
-    onEnter: () => { headerTone.value = 'dark'; },
-    onLeaveBack: () => { headerTone.value = 'light'; },
-  });
+  mm = gsap.matchMedia();
+  mm.add({ mobile: '(max-width: 767px)', desktop: '(min-width: 768px)' }, (c) => {
+    const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' } });
+    const frameTo = (f: number, at: number, duration: number) =>
+      tl.to(play, { f, duration, ease: 'none', onUpdate: () => draw() }, at);
 
-  // 2-bob sarlavhasi va yorliqlar: harflar 3D aylanib chiqadi
-  gsap.fromTo(q('.ch2-title .split-char'), { yPercent: 115, rotateX: -80, opacity: 0 }, {
-    yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.03, duration: 1.2, ease: 'expo.out',
-    scrollTrigger: { trigger: q('.ch2-head')[0], start: 'top 80%' },
-  });
+    // ── 01 → 02: krem parda ko'tariladi, ugra vilkadan sirpanib tushadi va eshiladi
+    tl.to(q('.ch1'), { y: () => -window.innerHeight * 0.16, opacity: 0, duration: 1.4, ease: 'power2.in' }, 0)
+      .to(q('.scroll-hint'), { opacity: 0, y: 20, duration: 0.5 }, 0)
+      .to(q('.glow'), { opacity: 0, scale: 1.4, duration: 1.6 }, 0.2)
+      .fromTo(q('.cream'), { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 2.2, ease: 'power3.inOut' }, 0.35)
+      .fromTo(q('.ch2 .split-char'), { yPercent: 115, rotateX: -75, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.035, duration: 1.1, ease: 'expo.out', immediateRender: true }, 2.05);
+    frameTo(A - 1, 0.15, 3.1);
 
-  // Sichqoncha parallaksi: butun sahna ozgina 3D egiladi
-  if (!reduced && window.matchMedia('(pointer: fine)').matches) {
-    const rx = gsap.quickTo(q('.stage-tilt'), 'rotateX', { duration: 1.4, ease: 'power3.out' });
-    const ry = gsap.quickTo(q('.stage-tilt'), 'rotateY', { duration: 1.4, ease: 'power3.out' });
-    const gx = gsap.quickTo(q('.glow'), 'xPercent', { duration: 2, ease: 'power3.out' });
-    const onMove = (e: PointerEvent) => {
-      const nx = (e.clientX / window.innerWidth) * 2 - 1;
-      const ny = (e.clientY / window.innerHeight) * 2 - 1;
-      ry(nx * 5); rx(-ny * 4); gx(nx * 12);
-    };
-    window.addEventListener('pointermove', onMove);
-    ctx?.add(() => () => window.removeEventListener('pointermove', onMove));
-  }
+    // ── 02: ingredientlar baleti — yorliq chiziqlari chiziladi, matn ko'tariladi
+    if (!c.conditions?.mobile) {
+      gsap.utils.toArray<HTMLElement>(q('.tag')).forEach((tag, i) => {
+        tl.fromTo(tag.querySelector('.tag-path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: 'power2.inOut', immediateRender: true }, 3.3 + i * 0.12)
+          .fromTo(tag.querySelector('.tag-dot'), { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(3)', immediateRender: true }, 3.25 + i * 0.12)
+          .fromTo(tag.querySelector('.tag-text'), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.8, ease: 'expo.out', immediateRender: true }, 3.6 + i * 0.12);
+      });
+    }
+    // Balet paytida sahna sekin "aylanadi" (kadr o'zgarmaydi — yorliqlar o'z joyida qoladi)
+    tl.fromTo(q('.seq-ballet'), { rotateY: 0, scale: 1 }, { rotateY: -7, scale: 1.03, duration: 2.4, ease: 'sine.inOut' }, 3.1);
+    // Kompyuterda spiral sarlavhaga tegmasligi uchun o'ngroqqa suriladi, likopcha yana markazga qaytadi
+    if (!c.conditions?.mobile) {
+      tl.fromTo(q('.seq-shift'), { x: 0 }, { x: () => window.innerWidth * 0.1, duration: 1.8, ease: 'power2.inOut' }, 1.3)
+        .to(q('.seq-shift'), { x: 0, duration: 1.8, ease: 'power2.inOut' }, 5.7);
+    }
+
+    // ── 02 → 03: yorliqlar ketadi, spiral aylanib likopchaga o'raladi
+    tl.to(q('.tag'), { opacity: 0, duration: 0.5 }, 5.5)
+      .to(q('.seq-ballet'), { rotateY: 0, scale: 1, duration: 1.2, ease: 'sine.inOut' }, 5.5)
+      .to(q('.ch2 .split-char'), { yPercent: -115, opacity: 0, stagger: 0.012, duration: 0.7, ease: 'power3.in' }, 5.6);
+    frameTo(last, 5.7, 2.9);
+    tl.fromTo(q('.ch3-meta'), { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.12, duration: 1, ease: 'expo.out', immediateRender: true }, 7.0)
+      .fromTo(q('.ch3-title .split-char'), { yPercent: 115, rotateX: -80, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.022, duration: 1.2, ease: 'expo.out', immediateRender: true }, 7.2)
+      .fromTo(q('.ch3-cta'), { opacity: 0, y: 30, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 1.2, ease: 'back.out(1.6)', immediateRender: true }, 8.4)
+      .to({}, { duration: 0.8 });
+
+    const titles = ['', t('story.ch2Header'), t('story.ch3Eyebrow')];
+    const st = useMotion().ScrollTrigger.create({
+      trigger: el,
+      start: 'top top',
+      end: () => `+=${window.innerHeight * (c.conditions?.mobile ? 3.6 : 4)}`,
+      pin: true,
+      scrub: reduced ? true : 1,
+      animation: tl,
+      invalidateOnRefresh: true,
+      onUpdate(self) {
+        const p = self.progress;
+        const ch = p < 0.18 ? 0 : p < 0.62 ? 1 : 2;
+        if (chapter.value !== ch) chapter.value = ch;
+        headerTone.value = p < 0.14 ? 'light' : 'dark';
+        headerTitle.value = titles[ch] ?? '';
+      },
+      onLeave() {
+        chapter.value = 3;
+        headerTitle.value = '';
+      },
+      onEnterBack() {
+        chapter.value = 2;
+        headerTitle.value = titles[2] ?? '';
+        headerTone.value = 'dark';
+      },
+    });
+
+    // Sichqoncha parallaksi: sahna 3D'da ozgina egiladi, nur fon bilan birga suriladi
+    if (!reduced && window.matchMedia('(pointer: fine)').matches) {
+      const rx = gsap.quickTo(q('.seq-tilt'), 'rotateX', { duration: 1.4, ease: 'power3.out' });
+      const ry = gsap.quickTo(q('.seq-tilt'), 'rotateY', { duration: 1.4, ease: 'power3.out' });
+      const tx = gsap.quickTo(q('.seq-tilt'), 'x', { duration: 1.6, ease: 'power3.out' });
+      const glowX = gsap.quickTo(q('.glow'), 'xPercent', { duration: 2, ease: 'power3.out' });
+      const onMove = (e: PointerEvent) => {
+        const nx = (e.clientX / window.innerWidth) * 2 - 1;
+        const ny = (e.clientY / window.innerHeight) * 2 - 1;
+        ry(nx * 6); rx(-ny * 4); tx(nx * 10);
+        glowX(nx * 12);
+      };
+      window.addEventListener('pointermove', onMove);
+      return () => { window.removeEventListener('pointermove', onMove); st.kill(); };
+    }
+    return () => st.kill();
+  });
 }
 
 onMounted(() => {
@@ -226,128 +246,111 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', resize);
+  mm?.revert();
   ctx?.revert();
 });
 </script>
 
 <template>
-  <div id="top" ref="root" class="story relative">
-    <!-- Sahna: ekranga yopishib turadi, kadrlar shu yerda chiziladi -->
-    <div ref="stage" class="stage pointer-events-none sticky top-0 z-20 -mb-[100svh] h-[100svh] w-full overflow-hidden">
-      <div class="stage-intro absolute inset-0">
-        <div class="stage-float absolute inset-0">
-          <div class="stage-tilt absolute inset-0">
-            <canvas ref="canvas" class="absolute inset-0 h-full w-full" aria-hidden="true" />
+  <section id="top" ref="root" class="story relative h-[100svh] w-full overflow-hidden" :aria-label="t('story.ch1Eyebrow')">
+    <!-- Fonlar -->
+    <div class="grain absolute inset-0 overflow-hidden bg-wine">
+      <div class="glow absolute top-[40%] left-[68%] size-[90vmin] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+    </div>
+    <div class="cream absolute inset-0 bg-cream" style="clip-path: inset(100% 0% 0% 0%)" />
+
+    <!-- Chap va o'ng relslar -->
+    <div class="rail rail-left pointer-events-none absolute top-1/2 left-4 z-30 hidden -translate-y-1/2 flex-col items-center gap-4 sm:left-7 md:flex" :class="chapter === 0 ? 'text-cream' : 'text-ink'" data-reveal>
+      <div class="h-4 overflow-hidden font-sans text-[0.68rem] font-medium tracking-[0.2em]">
+        <Transition name="roll" mode="out-in"><span :key="chapterNo" class="block">{{ chapterNo }}</span></Transition>
+      </div>
+      <span class="rail-line block h-[18vh] w-px origin-top bg-current opacity-40" />
+      <span class="eyebrow [writing-mode:vertical-rl] rotate-180 opacity-70">{{ t('story.section') }} {{ chapterNo }}</span>
+    </div>
+    <div class="rail pointer-events-none absolute top-1/2 right-4 z-30 hidden -translate-y-1/2 flex-col gap-3 sm:right-7 md:flex" data-reveal>
+      <span
+        v-for="i in 3"
+        :key="i"
+        class="block size-1.5 rounded-full transition-all duration-700"
+        :class="[chapter === 0 ? 'bg-cream' : 'bg-ink', dotsActive === i - 1 ? 'h-5 opacity-100' : 'opacity-35']"
+      />
+    </div>
+
+    <!-- 01 matn -->
+    <div class="ch1 absolute top-[19vh] left-6 z-10 max-w-[92vw] text-cream sm:left-[9vw] md:top-[23vh]">
+      <p class="ch1-eyebrow eyebrow mb-5 md:mb-7" data-reveal>{{ t('story.ch1Eyebrow') }}</p>
+      <SplitText tag="h1" :text="t('story.ch1Title')" class="ch1-title display text-[clamp(3rem,6vw,6.6rem)]" />
+      <SplitText tag="p" :text="t('story.ch1Text')" class="ch1-text mt-6 font-serif text-xl leading-snug opacity-90 md:mt-8 md:text-2xl" />
+      <div class="ch1-cta relative z-30 mt-7 md:mt-9" data-reveal>
+        <RButton :label="t('story.ch1Cta')" to="#menu" variant="cream" />
+      </div>
+    </div>
+
+    <!-- 02 sarlavha -->
+    <div class="ch2 pointer-events-none absolute top-[12vh] left-6 z-10 text-ink sm:left-[9vw] md:top-[15vh]">
+      <SplitText tag="h2" chars :text="t('story.ch2Title')" class="display text-[clamp(2.3rem,5.2vw,5.4rem)]" />
+    </div>
+
+    <!-- 03 sarlavha va CTA -->
+    <div class="ch3 pointer-events-none absolute inset-x-0 top-[12vh] z-30 px-6 text-center text-ink md:top-[11vh]">
+      <p class="ch3-meta font-serif text-lg italic opacity-0">03</p>
+      <p class="ch3-meta eyebrow mt-1 opacity-0">{{ t('story.ch3Eyebrow') }}</p>
+      <SplitText tag="h2" chars :text="t('story.ch3Title')" class="ch3-title display mt-3 text-[clamp(2.3rem,5.6vw,5.8rem)]" />
+    </div>
+    <div class="ch3-cta absolute inset-x-0 bottom-[6vh] z-30 flex justify-center opacity-0">
+      <RButton :label="t('story.ch3Cta')" to="#visit" variant="outline-ink" size="lg" />
+    </div>
+
+    <!-- Sahna: ugra harakati (video kadrlari) -->
+    <div class="scene pointer-events-none absolute inset-0 z-20">
+      <div class="seq-intro absolute inset-0">
+        <div class="seq-float absolute inset-0">
+          <div class="seq-tilt absolute inset-0">
+            <div class="seq-shift absolute inset-0"><div class="seq-ballet absolute inset-0">
+              <canvas ref="canvas" class="absolute inset-0 h-full w-full" aria-hidden="true" />
+              <!-- Yorliqlar kadr bilan birga egiladi -->
+              <div v-for="l in LABELS" :key="l.key" class="tag hidden md:block" :class="`tag-${l.side}`" :style="labelPos(l)">
+                <svg class="tag-svg" viewBox="0 0 180 40" preserveAspectRatio="none"><path class="tag-path" pathLength="1" d="M0 38 L34 4 L180 4" /></svg>
+                <span class="tag-dot" />
+                <span class="tag-label"><span class="tag-text">{{ t(`story.${l.key}`) }}</span></span>
+              </div>
+            </div></div>
           </div>
         </div>
       </div>
-
-      <!-- 02: ingredient yorliqlari (chiziq chiziladi, matn ko'tariladi) -->
-      <div class="absolute inset-0 hidden md:block" :style="{ opacity: ballet }">
-        <div v-for="l in LABELS" :key="l.key" class="tag" :class="`tag-${l.side}`" :style="labelStyle(l)">
-          <svg class="tag-svg" viewBox="0 0 180 40" preserveAspectRatio="none">
-            <path class="tag-path" pathLength="1" d="M0 38 L34 4 L180 4" :style="{ strokeDashoffset: 1 - ballet }" />
-          </svg>
-          <span class="tag-label"><span class="tag-text" :style="{ transform: `translateY(${(1 - ballet) * 110}%)` }">{{ t(`story.${l.key}`) }}</span></span>
-        </div>
-      </div>
-
-      <!-- 03: sarlavha va CTA (likopcha tushayotganda chiqadi) -->
-      <div class="absolute inset-x-0 top-[12vh] px-6 text-center text-ink md:top-[11vh]" :style="{ opacity: ch3In, transform: `translateY(${(1 - ch3In) * 30}px)` }">
-        <p class="font-serif text-lg italic">03</p>
-        <p class="eyebrow mt-1">{{ t('story.ch3Eyebrow') }}</p>
-        <h2 class="display mt-3 text-[clamp(2.3rem,5.6vw,5.8rem)]">
-          <span v-for="(line, i) in t('story.ch3Title').split('\n')" :key="i" class="line-mask"><span class="line-inner" :style="{ transform: `translateY(${(1 - range(progress, T.seg3[0] + 0.07 + i * 0.03, T.seg3[0] + 0.16 + i * 0.03)) * 110}%)` }">{{ line }}</span></span>
-        </h2>
-      </div>
-      <div
-        class="absolute inset-x-0 bottom-[6vh] flex justify-center"
-        :class="ctaIn > 0.5 ? 'pointer-events-auto' : ''"
-        :style="{ opacity: ctaIn, transform: `translateY(${(1 - ctaIn) * 30}px) scale(${0.8 + ctaIn * 0.2})` }"
-      >
-        <RButton :label="t('story.ch3Cta')" to="#visit" variant="outline-ink" size="lg" />
-      </div>
     </div>
 
-    <!-- Relslar (bob raqami) -->
-    <div class="rail-wrap pointer-events-none sticky top-0 z-30 -mb-[100svh] hidden h-[100svh] md:block">
-      <div class="rail absolute top-1/2 left-7 flex -translate-y-1/2 flex-col items-center gap-4 transition-colors duration-700" :class="chapter === 0 ? 'text-cream' : 'text-ink'" data-reveal>
-        <div class="h-4 overflow-hidden font-sans text-[0.68rem] font-medium tracking-[0.2em]">
-          <Transition name="roll" mode="out-in"><span :key="chapter" class="block">0{{ Math.min(chapter, 2) + 1 }}</span></Transition>
-        </div>
-        <span class="rail-line block h-[18vh] w-px origin-top bg-current opacity-40" />
-        <span class="eyebrow [writing-mode:vertical-rl] rotate-180 opacity-70">{{ t('story.section') }} 0{{ Math.min(chapter, 2) + 1 }}</span>
-      </div>
-      <div class="rail absolute top-1/2 right-7 flex -translate-y-1/2 flex-col gap-3" data-reveal>
-        <span
-          v-for="i in 3"
-          :key="i"
-          class="block size-1.5 rounded-full transition-all duration-700"
-          :class="[chapter === 0 ? 'bg-cream' : 'bg-ink', Math.min(chapter, 2) === i - 1 ? 'h-5 opacity-100' : 'opacity-35']"
-        />
-      </div>
+    <!-- Pastga suring -->
+    <div class="scroll-hint pointer-events-none absolute bottom-7 left-1/2 z-30 hidden -translate-x-1/2 flex-col items-center gap-3 text-cream md:flex" data-reveal>
+      <span class="eyebrow opacity-70">{{ t('story.scroll') }}</span>
+      <span class="hint-line relative block h-10 w-px overflow-hidden bg-cream/25"><span class="absolute inset-x-0 top-0 h-1/2 bg-cream" /></span>
     </div>
-
-    <!-- 01: vino hero (odatdagidek yuqoriga scroll bo'ladi) -->
-    <section class="hero grain relative z-10 h-[100svh] overflow-hidden bg-wine text-cream">
-      <div class="glow absolute top-[40%] left-[66%] size-[90vmin] -translate-x-1/2 -translate-y-1/2 rounded-full" />
-      <div class="relative px-6 pt-[19vh] sm:px-[9vw] md:pt-[23vh]">
-        <p class="ch1-eyebrow eyebrow mb-5 md:mb-7" data-reveal>{{ t('story.ch1Eyebrow') }}</p>
-        <SplitText tag="h1" :text="t('story.ch1Title')" class="ch1-title display text-[clamp(3rem,6vw,6.6rem)]" />
-        <SplitText tag="p" :text="t('story.ch1Text')" class="ch1-text mt-6 font-serif text-xl leading-snug opacity-90 md:mt-8 md:text-2xl" />
-        <div class="ch1-cta relative z-30 mt-7 md:mt-9" data-reveal>
-          <RButton :label="t('story.ch1Cta')" to="#menu" variant="cream" />
-        </div>
-      </div>
-      <div class="scroll-hint pointer-events-none absolute bottom-7 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-3 md:flex" data-reveal>
-        <span class="eyebrow opacity-70">{{ t('story.scroll') }}</span>
-        <span class="hint-line relative block h-10 w-px overflow-hidden bg-cream/25"><span class="absolute inset-x-0 top-0 h-1/2 bg-cream" /></span>
-      </div>
-    </section>
-
-    <!-- 02: krem bo'lim — sarlavha odatdagidek scroll bo'ladi, ugra sahnada -->
-    <section class="relative z-10 h-[260svh] bg-cream text-ink">
-      <div class="ch2-head px-6 pt-[14vh] sm:px-[9vw]">
-        <p class="eyebrow mb-4 opacity-70">02 · {{ t('story.ch2Header') }}</p>
-        <SplitText tag="h2" chars :text="t('story.ch2Title')" class="ch2-title display text-[clamp(2.3rem,5.2vw,5.4rem)]" />
-      </div>
-    </section>
-
-    <!-- 03: likopcha bosqichi uchun scroll joyi -->
-    <section class="relative z-10 h-[200svh] bg-cream" :aria-label="t('story.ch3Eyebrow')" />
-  </div>
+  </section>
 </template>
 
 <style scoped>
-.stage { perspective: 1600px; }
-.stage-tilt { transform-style: preserve-3d; will-change: transform; }
+.scene { perspective: 1600px; }
+.seq-tilt, .seq-shift, .seq-ballet { transform-style: preserve-3d; will-change: transform; }
+/* JS ishga tushguncha keyingi boblar ko'rinmaydi (birinchi kadrda "sakrash" bo'lmasin) */
+.tag-text, .ch2 :deep(.split-char), .ch3-title :deep(.split-char) { opacity: 0; }
 .glow {
   background: radial-gradient(circle, rgb(170 60 52 / 0.55), rgb(106 26 28 / 0) 62%);
   filter: blur(8px);
 }
-.ch2-title :deep(.split-char) { opacity: 0; }
 
 /* Yorliqlar: nuqtadan chiziq chiqadi, matn uning ustida */
-.tag { position: absolute; width: 11rem; height: 2.5rem; margin-top: -2.5rem; color: var(--color-ink); transition: opacity 0.3s; }
+.tag { position: absolute; width: 11rem; height: 2.4rem; margin-top: -2.4rem; color: var(--color-ink); }
 .tag-l { margin-left: -11rem; }
 .tag-l .tag-svg { transform: scaleX(-1); }
 .tag-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.tag-path { fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 1; opacity: 0.7; }
+.tag-path { fill: none; stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0.7; }
+.tag-dot { position: absolute; bottom: -3px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; transform: scale(0); }
+.tag-r .tag-dot { left: -3px; }
+.tag-l .tag-dot { right: -3px; }
 .tag-label { position: absolute; bottom: calc(100% - 0.35rem); overflow: hidden; white-space: nowrap; font-family: var(--font-serif); font-style: italic; font-size: 1.15rem; }
-.tag-r .tag-label { left: 3rem; }
-.tag-l .tag-label { right: 3rem; }
-.tag-text { display: inline-block; }
-.tag::before {
-  content: '';
-  position: absolute;
-  bottom: -3px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-ink);
-}
-.tag-r::before { left: -3px; }
-.tag-l::before { right: -3px; }
+.tag-r .tag-label { left: 2.8rem; }
+.tag-l .tag-label { right: 2.8rem; }
+.tag-text { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 999px; background: color-mix(in oklab, var(--color-cream, #f2ece2) 62%, transparent); backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); }
 
 .hint-line > span { animation: hint 2.2s var(--ease-in-out-quart) infinite; }
 @keyframes hint {
