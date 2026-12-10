@@ -23,4 +23,5 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT ?? 4000);
 }
-await bootstrap();
+// await qilinmaydi: Vercel `listen`ni o'zi boshqaradi va modul yuklanishi tugashini kutadi
+void bootstrap();
