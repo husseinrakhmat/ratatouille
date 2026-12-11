@@ -142,7 +142,15 @@ async function submit() {
 }
 
 function printTicket() {
-  if (!motion || motion.reduced) return;
+  if (!motion) return;
+  // forma qisqarib chiptaga aylanganda sahifa sakramasin: chipta ko'rinishga silliq suriladi
+  const panel = root.value!.querySelector<HTMLElement>('.tb-panel');
+  if (panel && panel.getBoundingClientRect().top < 80) {
+    const y = panel.getBoundingClientRect().top + scrollY - 110;
+    if (motion.lenis) motion.lenis.scrollTo(y, { duration: 1.1 });
+    else scrollTo({ top: y, behavior: motion.reduced ? 'auto' : 'smooth' });
+  }
+  if (motion.reduced) return;
   const { gsap } = motion;
   gsap.timeline({ defaults: { ease: 'expo.out' } })
     .fromTo('.tb-ticket', { clipPath: 'inset(0 0 100% 0)', y: -24, rotate: -2 }, { clipPath: 'inset(0 0 0% 0)', y: 0, rotate: 0, duration: 1.4 })
