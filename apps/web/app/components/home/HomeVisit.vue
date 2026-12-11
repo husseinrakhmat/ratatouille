@@ -47,8 +47,7 @@ onBeforeUnmount(() => ctx?.revert());
         <p class="vs-fade eyebrow mb-5 opacity-70">{{ t('visit.eyebrow') }}</p>
         <SplitText tag="h2" chars :text="t('visit.title')" class="vs-title display text-[clamp(2.4rem,5.5vw,5.6rem)]" />
         <div class="vs-fade mt-10 flex flex-wrap items-center gap-4">
-          <RButton :label="t('story.ch3Cta')" variant="cream" size="lg" />
-          <span class="font-serif text-lg italic opacity-70">{{ t('visit.soon') }}</span>
+          <RButton :label="t('story.ch3Cta')" to="#tables" variant="cream" size="lg" />
         </div>
       </div>
       <dl class="flex flex-col gap-8 self-end">

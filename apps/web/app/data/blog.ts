@@ -1,4 +1,4 @@
-import type { Locale } from '@ratatouille/shared/i18n';
+import { toCyrillic, type Locale } from '@ratatouille/shared/i18n';
 
 /**
  * Blog maqolalari va oshpazlar so'zi. Matn o'zbek (lotin), rus va ingliz tilida yoziladi;
@@ -25,40 +25,6 @@ export interface ChefWord {
   role: Text3;
   dish: string;
   quote: Text3;
-}
-
-// ── Lotin → kirill (o'zbek) ─────────────────────────────────────────
-const PAIRS: [string, string][] = [
-  ["o'", 'ў'], ['oʻ', 'ў'], ["g'", 'ғ'], ['gʻ', 'ғ'], ['sh', 'ш'], ['ch', 'ч'], ['ng', 'нг'],
-  ['yo', 'ё'], ['yu', 'ю'], ['ya', 'я'], ['ye', 'е'],
-];
-const SINGLE: Record<string, string> = {
-  a: 'а', b: 'б', d: 'д', e: 'е', f: 'ф', g: 'г', h: 'ҳ', i: 'и', j: 'ж', k: 'к', l: 'л', m: 'м', n: 'н',
-  o: 'о', p: 'п', q: 'қ', r: 'р', s: 'с', t: 'т', u: 'у', v: 'в', x: 'х', y: 'й', z: 'з', "'": 'ъ', 'ʼ': 'ъ',
-};
-
-export function toCyrillic(text: string): string {
-  let out = '';
-  for (let i = 0; i < text.length; ) {
-    const rest = text.slice(i).toLowerCase();
-    const pair = PAIRS.find(([lat]) => rest.startsWith(lat));
-    const upper = text[i] !== text[i]!.toLowerCase();
-    let cyr: string;
-    let len: number;
-    if (pair) {
-      cyr = pair[1];
-      len = pair[0].length;
-    } else if (rest[0] === 'e' && (i === 0 || /[\s("«—-]/.test(text[i - 1]!))) {
-      cyr = 'э'; // so'z boshidagi "e"
-      len = 1;
-    } else {
-      cyr = SINGLE[rest[0]!] ?? text[i]!;
-      len = 1;
-    }
-    out += upper ? cyr.charAt(0).toUpperCase() + cyr.slice(1) : cyr;
-    i += len;
-  }
-  return out;
 }
 
 export const tr = (t: Text3, lang: Locale) => (lang === 'uz-Cyrl' ? toCyrillic(t.uz) : t[lang]);

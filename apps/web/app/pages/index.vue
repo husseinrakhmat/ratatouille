@@ -44,6 +44,9 @@ onBeforeUnmount(() => ctx?.revert());
   <main>
     <HomeStory />
     <HomeHighlights />
+    <HomeTaste />
+    <HomeDasturxon />
+    <HomeTables />
     <HomeVisit />
   </main>
 </template>

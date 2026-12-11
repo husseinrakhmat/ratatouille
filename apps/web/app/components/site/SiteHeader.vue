@@ -26,7 +26,7 @@ const links = computed(() => [
   { label: t('nav.home'), to: '#top' },
   { label: t('nav.menu'), to: '#menu' },
   { label: t('nav.blog'), to: '/blog' },
-  { label: t('nav.reserve'), to: '#visit' },
+  { label: t('nav.reserve'), to: '#tables' },
   { label: t('nav.contact'), to: '#contact' },
 ]);
 const { hrefFor, follow, isHome } = useNav();
@@ -152,7 +152,7 @@ watch(
           :variant="barTone === 'dark' ? 'outline-ink' : 'outline-cream'"
           :label="t('nav.reserve')"
           :arrow="false"
-          to="#visit"
+          to="#tables"
           data-hitem
         />
         </span>

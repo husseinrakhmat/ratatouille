@@ -9,7 +9,7 @@ const items = computed(() => [
   { label: t('nav.home'), to: '#top' },
   { label: t('nav.menu'), to: '#menu' },
   { label: t('nav.blog'), to: '/blog' },
-  { label: t('nav.reserve'), to: '#visit' },
+  { label: t('nav.reserve'), to: '#tables' },
   { label: t('nav.contact'), to: '#contact' },
 ]);
 
