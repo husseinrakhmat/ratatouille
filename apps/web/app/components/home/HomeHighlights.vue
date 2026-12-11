@@ -547,7 +547,7 @@ const nutrition = computed(() => {
             <button type="button" class="act link-act" data-cursor="link" data-reveal @click="showIngredients">
               <span class="link-ico"><UIcon name="i-lucide-leaf" class="size-3.5" /></span>{{ t('highlights.ingredients') }}
             </button>
-            <a href="#visit" class="act link-act" data-cursor="link" data-reveal>
+            <a href="#tables" class="act link-act" data-cursor="link" data-reveal>
               <span class="link-ico"><UIcon name="i-lucide-calendar-check" class="size-3.5" /></span>{{ t('highlights.reserve') }}
             </a>
           </div>

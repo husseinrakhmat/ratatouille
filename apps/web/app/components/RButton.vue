@@ -60,6 +60,7 @@ function onEnter(e: PointerEvent) {
   motion.gsap.to(root.value!.querySelectorAll('.rb-a .rb-ch'), { yPercent: -110, stagger: 0.018, duration: 0.5, ease: 'power3.inOut', overwrite: true });
   motion.gsap.fromTo(root.value!.querySelectorAll('.rb-b .rb-ch'), { yPercent: 110 }, { yPercent: 0, stagger: 0.018, duration: 0.5, ease: 'power3.inOut', overwrite: true });
   const arrows = root.value!.querySelectorAll('.rb-arrow > span');
+  if (arrows.length < 2) return;
   motion.gsap.timeline({ overwrite: true })
     .to(arrows[0]!, { x: '120%', duration: 0.35, ease: 'power2.in' })
     .fromTo(arrows[1]!, { x: '-120%' }, { x: '0%', duration: 0.45, ease: 'power3.out' }, '>-0.05');

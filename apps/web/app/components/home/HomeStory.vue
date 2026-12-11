@@ -298,7 +298,7 @@ onBeforeUnmount(() => {
       <SplitText tag="h2" chars :text="t('story.ch3Title')" class="ch3-title display mt-3 text-[clamp(2.3rem,5.6vw,5.8rem)]" />
     </div>
     <div class="ch3-cta absolute inset-x-0 bottom-[6vh] z-30 flex justify-center opacity-0">
-      <RButton :label="t('story.ch3Cta')" to="#visit" variant="outline-ink" size="lg" />
+      <RButton :label="t('story.ch3Cta')" to="#tables" variant="outline-ink" size="lg" />
     </div>
 
     <!-- Sahna: ugra harakati (video kadrlari) -->

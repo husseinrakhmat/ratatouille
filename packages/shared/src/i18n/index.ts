@@ -1,5 +1,7 @@
 import { messages, type Messages } from './messages.js';
 
+export { toCyrillic, cyrillicTree } from './cyrillic.js';
+
 /** Sayt, bot va ilova bir xil tillarni ishlatadi. */
 export const locales = ['uz', 'uz-Cyrl', 'ru', 'en'] as const;
 export type Locale = (typeof locales)[number];
