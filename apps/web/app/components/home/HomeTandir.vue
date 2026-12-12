@@ -125,27 +125,11 @@ async function setup() {
   gl.uniform2f(u('uFocus'), FOCUS[0]!, FOCUS[1]!);
   gl.uniform1f(u('uThresh'), THRESH);
 
-  /** So'zni ekran o'lchamida chizamiz: tor ekranda kichrayadi, har doim usta boshi ortida. */
+  /** Matn qatlami bo'sh: ulkan so'z olib tashlandi, surat o'zi gapiradi (shader o'zgarmaydi). */
   function drawWord(w: number, h: number) {
-    textCanvas.width = w;
-    textCanvas.height = h;
-    const g = textCanvas.getContext('2d')!;
-    g.clearRect(0, 0, w, h);
-    const word = t('tandir.word').toUpperCase();
-    let size = Math.min(h * 0.36, w * 0.3);
-    g.font = `500 ${size}px "Cormorant Garamond Variable", Georgia, serif`;
-    const fit = (w * 0.94) / g.measureText(word).width;
-    if (fit < 1) size *= fit;
-    g.font = `500 ${size}px "Cormorant Garamond Variable", Georgia, serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'alphabetic';
-    g.fillStyle = '#f3e7d2';
-    g.shadowColor = 'rgba(30, 14, 8, 0.35)';
-    g.shadowBlur = size * 0.08;
-    g.shadowOffsetY = size * 0.02;
-    if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${-size * 0.02}px`;
-    // tik ekranda usta kadrni to'ldiradi: so'z sarlavha panelidan pastroqda, uning ustida turadi
-    g.fillText(word, w * 0.5, (w < h ? h * 0.11 : h * 0.06) + size * 0.86);
+    textCanvas.width = Math.min(w, 4);
+    textCanvas.height = Math.min(h, 4);
+    textCanvas.getContext('2d')!.clearRect(0, 0, textCanvas.width, textCanvas.height);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, textTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textCanvas);
@@ -244,7 +228,6 @@ onBeforeUnmount(() => {
       <canvas v-show="gl3d" ref="canvas" class="td-canvas" />
       <template v-if="!gl3d">
         <img class="td-fallback" :src="IMG" alt="" />
-        <span class="td-word display">{{ t('tandir.word') }}</span>
       </template>
       <span class="td-shade" />
     </div>
@@ -290,15 +273,6 @@ onBeforeUnmount(() => {
   height: 100%;
   object-fit: cover;
   object-position: 45% 40%;
-}
-.td-word {
-  position: absolute;
-  top: 6%;
-  left: 50%;
-  translate: -50% 0;
-  font-size: min(30vw, 34svh);
-  color: #f3e7d2;
-  mix-blend-mode: overlay;
 }
 .td-shade {
   position: absolute;

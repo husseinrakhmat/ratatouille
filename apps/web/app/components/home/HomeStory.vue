@@ -5,9 +5,10 @@
  *   02 Baleti    — krem parda ko'tariladi, ugra vilkadan sirpanib tushadi, eshilib spiralga aylanadi,
  *                  ingredientlar portlab chiqadi;
  *   03 Durdona   — spiral aylanib, likopchaga o'ralib tushadi, "Stolingiz sizni kutmoqda".
- * Ugra, vilka, ingredientlar va likopcha — Three.js'dagi haqiqiy 3D sahna (~/lib/lagmon3d):
- * har kadr ekranning o'z o'lchamida chiziladi, shuning uchun har qanday monitorda tiniq.
- * GSAP ScrollTrigger sahna holatini (play.p) scroll'ga bog'laydi: oldinga — oldinga, orqaga — orqaga.
+ * Harakat — haqiqiy video (AI video, 241 kadr, 2560×1440 gacha kattalashtirilgan): kadrlar canvas'ga
+ * scroll'ga qarab chiziladi, oldinga — oldinga, orqaga — orqaga. Avval yengil (1280) kadrlar, keyin orqa
+ * fonda tiniq (2560) kadrlar yuklanadi va jimgina almashadi. Vino fondagi vilka — birinchi kadrning
+ * fonsiz nusxasi, krem parda ko'tarilganda u choksiz videoga o'tadi.
  * Qatlamlar: tashqi element — kirish animatsiyasi, ichki — "suzish"; sichqoncha 3D kamerani siljitadi.
  */
 const { t } = useI18n();
@@ -16,54 +17,156 @@ const chapter = useStoryChapter();
 const headerTitle = useHeaderTitle();
 const headerTone = useHeaderTone();
 
-/** Ingredient yorliqlari: 3D sahnadagi bo'lakka bog'langan (nuqta har kadrda hisoblanadi) va yozuv tomoni. */
+/** Ingredient yorliqlari: spiral kadridagi (120-kadr) bo'lak nuqtasi (kadrga nisbatan 0…1) va yozuv tomoni. */
 const LABELS = [
-  { key: 'noodles', side: 'l' },
-  { key: 'tomato', side: 'l' },
-  { key: 'beef', side: 'l' },
-  { key: 'chili', side: 'r' },
-  { key: 'pepper', side: 'r' },
-  { key: 'garlic', side: 'r' },
+  { key: 'noodles', side: 'l', x: 0.615, y: 0.965 },
+  { key: 'tomato', side: 'l', x: 0.485, y: 0.3 },
+  { key: 'beef', side: 'l', x: 0.495, y: 0.79 },
+  { key: 'chili', side: 'r', x: 0.935, y: 0.29 },
+  { key: 'pepper', side: 'r', x: 0.93, y: 0.46 },
+  { key: 'garlic', side: 'r', x: 0.92, y: 0.68 },
 ] as const;
 
 const root = ref<HTMLElement>();
 const canvas = ref<HTMLCanvasElement>();
+const cutEl = ref<HTMLImageElement>();
 const tagEls = ref<HTMLElement[]>([]);
-const fallback = ref(false);
 const dotsActive = computed(() => Math.min(chapter.value, 2));
 const chapterNo = computed(() => String(Math.min(chapter.value, 2) + 1).padStart(2, '0'));
 
 let ctx: gsap.Context | undefined;
+/** Hero'dagi vilkaning "nafasi" — scroll boshlanganda to'xtab, joyiga qaytadi (video bilan ustma-ust tushishi uchun). */
+let floatTw: gsap.core.Tween | undefined;
+let floating = true;
 let mm: gsap.MatchMedia | undefined;
 
-// ── 3D sahna (Three.js) ───────────────────────────────────────────
-/** Timeline shu ikki qiymatni suradi: p — 0 (vilka) → 1 (spiral) → 2 (likopcha), spin — balet. */
-const play = { p: 0, spin: 0 };
-let scene: import('~/lib/lagmon3d').LagmonScene | null = null;
-let io: IntersectionObserver | undefined;
+// ── Video kadrlari (canvas) ───────────────────────────────────────
+/** Timeline suradi: p — 0 (vilka) → 1 (spiral) → 2 (likopcha); shift — sahnaning gorizontal siljishi (kadr enining ulushi). */
+const play = { p: 0, shift: 0 };
+const FRAMES = 241;
+const SRC_W = 2560;
+const SRC_H = 1440;
+const CREAM = '#efe7d9';
+const CREAM_0 = 'rgb(239 231 217 / 0)';
+const lo: (HTMLImageElement | null)[] = Array(FRAMES).fill(null);
+const hi: (HTMLImageElement | null)[] = Array(FRAMES).fill(null);
+const frameUrl = (set: 'lo' | 'hi', i: number) => `/images/home/lagmon/${set}/${String(i).padStart(3, '0')}.webp`;
+let g: CanvasRenderingContext2D | null = null;
 let ro: ResizeObserver | undefined;
+let drawn = -1;
+let raf = 0;
+let alive = true;
+/** Kadr canvas'ni "cover" qilib to'ldiradi: shu o'lchamlar yorliq nuqtalarini ham hisoblaydi. */
+const fit = { dx: 0, dy: 0, dw: 0, dh: 0 };
 
-async function mountScene() {
+function load(set: 'lo' | 'hi', i: number) {
+  return new Promise<void>((resolve) => {
+    const im = new Image();
+    im.decoding = 'async';
+    im.onload = () => {
+      (set === 'lo' ? lo : hi)[i] = im;
+      if (Math.abs(i - frameAt()) < 2) requestDraw(true);
+      resolve();
+    };
+    im.onerror = () => resolve();
+    im.src = frameUrl(set, i);
+  });
+}
+/** Bir vaqtda n ta yuklash, tartib bo'yicha (avval vilka, keyin spiral, keyin likopcha). */
+async function queue(set: 'lo' | 'hi', order: number[], n = 6) {
+  let k = 0;
+  const worker = async () => {
+    while (alive && k < order.length) await load(set, order[k++]!);
+  };
+  await Promise.all(Array.from({ length: n }, worker));
+}
+
+const frameAt = () => Math.round(Math.min(2, Math.max(0, play.p)) * 120);
+
+function resize() {
+  const c = canvas.value;
+  if (!c || !g) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = c.clientWidth;
+  const h = c.clientHeight;
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(h * dpr);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.imageSmoothingQuality = 'high';
+  // Kadr ekran balandligining 88% i, pastga mahkamlangan (tepada header uchun joy qoladi);
+  // fon saytning krem rangi bilan bir xil, shuning uchun kadr cheti ko'rinmaydi.
+  fit.dh = h * 0.88;
+  fit.dw = fit.dh * (SRC_W / SRC_H);
+  fit.dy = h - fit.dh;
+  // tik ekranda kadrning o'ng yarmidagi mazmun markazga suriladi
+  fit.dx = w >= h ? (w - fit.dw) / 2 : w / 2 - 0.7 * fit.dw;
+  const cut = cutEl.value;
+  if (cut) Object.assign(cut.style, { left: `${fit.dx}px`, top: `${fit.dy}px`, width: `${fit.dw}px`, height: `${fit.dh}px` });
+  placeTags();
+  requestDraw(true);
+}
+
+const ox = () => fit.dx + play.shift * fit.dw;
+function placeTags() {
+  tagEls.value.forEach((el, i) => {
+    const l = LABELS[i]!;
+    el.style.transform = `translate3d(${ox() + l.x * fit.dw}px, ${fit.dy + l.y * fit.dh}px, 0)`;
+  });
+}
+
+function nearest(i: number) {
+  for (let d = 0; d < FRAMES; d++) {
+    const a = hi[i - d] ?? lo[i - d] ?? hi[i + d] ?? lo[i + d];
+    if (a) return a;
+  }
+  return null;
+}
+
+function draw(force = false) {
+  raf = 0;
+  const i = frameAt();
+  const im = hi[i] ?? lo[i] ?? nearest(i);
+  const key = i + play.shift * 1e4;
+  if (!g || !im || (!force && key === drawn)) return;
+  drawn = key;
+  const c = canvas.value!;
+  g.fillStyle = CREAM;
+  g.fillRect(0, 0, c.width, c.height);
+  const x = ox();
+  g.drawImage(im, x, fit.dy, fit.dw, fit.dh);
+  // kadr chetlari fonga silliq eriydi (rangdagi 1–2 birlik farq chiziq bo'lib ko'rinmasin)
+  feather(x, fit.dy, fit.dw, fit.dh);
+  placeTags();
+}
+function feather(x: number, y: number, w: number, h: number) {
+  if (!g) return;
+  const f = w * 0.07;
+  const edge = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number) => {
+    const gr = g!.createLinearGradient(x0, y0, x1, y1);
+    gr.addColorStop(0, CREAM);
+    gr.addColorStop(1, CREAM_0);
+    g!.fillStyle = gr;
+    g!.fillRect(rx, ry, rw, rh);
+  };
+  edge(x, 0, x + f, 0, x, y, f, h);
+  edge(x + w, 0, x + w - f, 0, x + w - f, y, f, h);
+  edge(0, y, 0, y + f * 0.5, x, y, w, f * 0.5);
+}
+function requestDraw(force = false) {
+  if (force) drawn = -1;
+  if (!raf) raf = requestAnimationFrame(() => draw());
+}
+
+function mountSequence() {
   const c = canvas.value;
   if (!c) return;
-  const { reduced } = useMotion();
-  const { createLagmonScene } = await import('~/lib/lagmon3d');
-  if (!canvas.value) return; // sahifadan chiqib ketilgan
-  scene = createLagmonScene(c, play, {
-    reduced,
-    onFrame(points) {
-      tagEls.value.forEach((el, i) => {
-        const pt = points[LABELS[i]!.key];
-        if (pt) el.style.transform = `translate3d(${pt.x}px, ${pt.y}px, 0)`;
-      });
-    },
-  });
-  if (!scene) { fallback.value = true; return; }
-  ro = new ResizeObserver(() => scene?.resize());
+  g = c.getContext('2d', { alpha: false });
+  ro = new ResizeObserver(resize);
   ro.observe(c);
-  // Ko'rinmay qolganda GPU dam oladi
-  io = new IntersectionObserver(([e]) => scene?.setActive(!!e?.isIntersecting), { rootMargin: '10% 0px' });
-  io.observe(root.value!);
+  resize();
+  const all = Array.from({ length: FRAMES }, (_, k) => k);
+  // avval yengil to'plam (tez), keyin tiniq to'plam orqa fonda
+  queue('lo', all).then(() => { if (alive) void queue('hi', all, 4); });
 }
 
 function playEntrance() {
@@ -84,8 +187,8 @@ function playEntrance() {
     .fromTo(q('.scroll-hint'), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 1 * d }, 1.4);
 
   if (reduced) return;
-  // Hero'da vilka sekin "nafas oladi" (videodagi sous tomchisi kadrlarning o'zida)
-  gsap.to(q('.seq-float'), { y: -12, rotate: -0.8, duration: 3.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+  // Hero'da vilka sekin "nafas oladi"
+  floatTw = gsap.to(q('.seq-float'), { y: -12, rotate: -0.8, duration: 3.4, ease: 'sine.inOut', yoyo: true, repeat: -1 });
 }
 
 function build() {
@@ -101,25 +204,27 @@ function build() {
     tl.to(q('.ch1'), { y: () => -window.innerHeight * 0.16, opacity: 0, duration: 1.4, ease: 'power2.in' }, 0)
       .to(q('.scroll-hint'), { opacity: 0, y: 20, duration: 0.5 }, 0)
       .to(q('.glow'), { opacity: 0, scale: 1.4, duration: 1.6 }, 0.2)
-      .fromTo(q('.cream'), { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 2.2, ease: 'power3.inOut' }, 0.35)
+      .fromTo(q('.cream, .seq-canvas'), { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 2.2, ease: 'power3.inOut' }, 0.35)
+      // parda vilkadan o'tgach, fonsiz nusxa videoning o'zi bilan almashadi
+      .to(q('.seq-cut'), { autoAlpha: 0, duration: 0.25, ease: 'none' }, 2.3)
       .fromTo(q('.ch2 .split-char'), { yPercent: 115, rotateX: -75, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.035, duration: 1.1, ease: 'expo.out', immediateRender: true }, 2.05);
-    tl.to(play, { p: 1, duration: 3.1, ease: 'none' }, 0.15);
+    // video parda vilkani to'liq yopgach boshlanadi — fonsiz nusxa bilan ustma-ust tushmaydi
+    tl.to(play, { p: 1, duration: 2, ease: 'none', onUpdate: () => requestDraw() }, 2.45)
+      .to(play, { shift: () => (window.innerWidth >= window.innerHeight ? -0.13 : 0), duration: 1.8, ease: 'power2.inOut', onUpdate: () => requestDraw(true) }, 2.6);
 
     // ── 02: ingredientlar baleti — yorliq chiziqlari chiziladi, matn ko'tariladi
     if (!c.conditions?.mobile) {
       gsap.utils.toArray<HTMLElement>(q('.tag')).forEach((tag, i) => {
-        tl.fromTo(tag.querySelector('.tag-path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: 'power2.inOut', immediateRender: true }, 3.3 + i * 0.12)
-          .fromTo(tag.querySelector('.tag-dot'), { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(3)', immediateRender: true }, 3.25 + i * 0.12)
-          .fromTo(tag.querySelector('.tag-text'), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.8, ease: 'expo.out', immediateRender: true }, 3.6 + i * 0.12);
+        tl.fromTo(tag.querySelector('.tag-path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: 'power2.inOut', immediateRender: true }, 4.3 + i * 0.1)
+          .fromTo(tag.querySelector('.tag-dot'), { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(3)', immediateRender: true }, 4.25 + i * 0.1)
+          .fromTo(tag.querySelector('.tag-text'), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.8, ease: 'expo.out', immediateRender: true }, 4.55 + i * 0.1);
       });
     }
-    // Balet: spiral o'z o'qi atrofida sekin aylanadi, ingredientlar orbitada suzadi (yorliqlar ular bilan yuradi)
-    tl.fromTo(play, { spin: 0 }, { spin: 1, duration: 3.4, ease: 'sine.inOut', immediateRender: false }, 2.6);
-
     // ── 02 → 03: yorliqlar ketadi, spiral aylanib likopchaga o'raladi
     tl.to(q('.tag'), { opacity: 0, duration: 0.5 }, 5.5)
       .to(q('.ch2 .split-char'), { yPercent: -115, opacity: 0, stagger: 0.012, duration: 0.7, ease: 'power3.in' }, 5.6);
-    tl.to(play, { p: 2, duration: 2.9, ease: 'none' }, 5.7);
+    tl.to(play, { p: 2, duration: 2.9, ease: 'none', onUpdate: () => requestDraw() }, 5.7)
+      .to(play, { shift: 0, duration: 2.2, ease: 'power2.inOut', onUpdate: () => requestDraw(true) }, 5.9);
     tl.fromTo(q('.ch3-meta'), { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.12, duration: 1, ease: 'expo.out', immediateRender: true }, 7.0)
       .fromTo(q('.ch3-title .split-char'), { yPercent: 115, rotateX: -80, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.022, duration: 1.2, ease: 'expo.out', immediateRender: true }, 7.2)
       .fromTo(q('.ch3-cta'), { opacity: 0, y: 30, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 1.2, ease: 'back.out(1.6)', immediateRender: true }, 8.4)
@@ -136,6 +241,14 @@ function build() {
       invalidateOnRefresh: true,
       onUpdate(self) {
         const p = self.progress;
+        if (floatTw && floating !== p < 0.005) {
+          floating = p < 0.005;
+          if (floating) floatTw.resume();
+          else {
+            floatTw.pause();
+            gsap.to(q('.seq-float'), { y: 0, rotate: 0, duration: 0.6, ease: 'power2.out', overwrite: 'auto' });
+          }
+        }
         const ch = p < 0.18 ? 0 : p < 0.62 ? 1 : 2;
         if (chapter.value !== ch) chapter.value = ch;
         headerTone.value = p < 0.14 ? 'light' : 'dark';
@@ -155,10 +268,13 @@ function build() {
     // Sichqoncha parallaksi: 3D kamera ozgina siljiydi (haqiqiy chuqurlik), nur fon bilan birga suriladi
     if (!reduced && window.matchMedia('(pointer: fine)').matches) {
       const glowX = gsap.quickTo(q('.glow'), 'xPercent', { duration: 2, ease: 'power3.out' });
+      const sx = gsap.quickTo(q('.seq-parallax'), 'x', { duration: 1.6, ease: 'power3.out' });
+      const sy = gsap.quickTo(q('.seq-parallax'), 'y', { duration: 1.6, ease: 'power3.out' });
       const onMove = (e: PointerEvent) => {
         const nx = (e.clientX / window.innerWidth) * 2 - 1;
         const ny = (e.clientY / window.innerHeight) * 2 - 1;
-        scene?.setPointer(nx, ny);
+        sx(nx * -10);
+        sy(ny * -6);
         glowX(nx * 12);
       };
       window.addEventListener('pointermove', onMove);
@@ -170,7 +286,7 @@ function build() {
 
 onMounted(() => {
   const { gsap } = useMotion();
-  mountScene();
+  mountSequence();
   ctx = gsap.context(() => {
     build();
     if (introDone.value) playEntrance();
@@ -185,10 +301,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  io?.disconnect();
+  alive = false;
   ro?.disconnect();
-  scene?.dispose();
-  scene = null;
+  cancelAnimationFrame(raf);
   mm?.revert();
   ctx?.revert();
 });
@@ -230,8 +345,8 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 02 sarlavha -->
-    <div class="ch2 pointer-events-none absolute top-[12vh] left-6 z-10 text-ink sm:left-[9vw] md:top-[15vh]">
-      <SplitText tag="h2" chars :text="t('story.ch2Title')" class="display text-[clamp(2.3rem,5.2vw,5.4rem)]" />
+    <div class="ch2 pointer-events-none absolute top-[12vh] left-6 z-30 text-ink sm:left-[9vw] md:top-[15vh]">
+      <SplitText tag="h2" chars :text="t('story.ch2Title')" class="display text-[clamp(2rem,2.8vw,3.4rem)]" />
     </div>
 
     <!-- 03 sarlavha va CTA -->
@@ -240,23 +355,25 @@ onBeforeUnmount(() => {
       <p class="ch3-meta eyebrow mt-1 opacity-0">{{ t('story.ch3Eyebrow') }}</p>
       <SplitText tag="h2" chars :text="t('story.ch3Title')" class="ch3-title display mt-3 text-[clamp(2.3rem,5.6vw,5.8rem)]" />
     </div>
-    <div class="ch3-cta absolute inset-x-0 bottom-[6vh] z-30 flex justify-center opacity-0">
+    <div class="ch3-cta absolute inset-x-0 bottom-[6vh] z-30 flex justify-center opacity-0 md:inset-x-auto md:right-[8vw] md:bottom-[30vh]">
       <RButton :label="t('story.ch3Cta')" to="#tables" variant="outline-ink" size="lg" />
     </div>
 
-    <!-- Sahna: ugra harakati (Three.js — har kadr ekran o'lchamida chiziladi) -->
+    <!-- Sahna: ugra harakati (video kadrlari scroll'ga bog'langan) -->
     <div class="scene pointer-events-none absolute inset-0 z-20">
-      <div class="seq-intro absolute inset-0">
-        <div class="seq-float absolute inset-0">
-          <canvas v-show="!fallback" ref="canvas" class="absolute inset-0 h-full w-full" aria-hidden="true" />
-          <img v-if="fallback" src="/images/home/plate.webp" alt="" class="absolute top-1/2 left-1/2 w-[min(70vw,46rem)] -translate-x-1/2 -translate-y-1/2" />
-          <!-- Yorliqlar 3D bo'lakka ergashadi -->
-          <div v-for="l in LABELS" :key="l.key" ref="tagEls" class="tag hidden md:block" :class="`tag-${l.side}`">
-            <div class="tag-box">
-              <svg class="tag-svg" viewBox="0 0 180 40" preserveAspectRatio="none"><path class="tag-path" pathLength="1" d="M0 38 L34 4 L180 4" /></svg>
-              <span class="tag-dot" />
-              <span class="tag-label"><span class="tag-text">{{ t(`story.${l.key}`) }}</span></span>
-            </div>
+      <div class="seq-parallax absolute inset-[-12px]">
+        <div class="seq-intro absolute inset-0">
+          <div class="seq-float absolute inset-0">
+            <canvas ref="canvas" class="seq-canvas absolute inset-0 h-full w-full" style="clip-path: inset(100% 0% 0% 0%)" aria-hidden="true" />
+            <img ref="cutEl" src="/images/home/lagmon/cut.webp" alt="" class="seq-cut absolute max-w-none" fetchpriority="high" />
+          </div>
+        </div>
+        <!-- Yorliqlar spiral kadridagi bo'laklarga bog'langan -->
+        <div v-for="l in LABELS" :key="l.key" ref="tagEls" class="tag hidden md:block" :class="`tag-${l.side}`">
+          <div class="tag-box">
+            <svg class="tag-svg" viewBox="0 0 180 40" preserveAspectRatio="none"><path class="tag-path" pathLength="1" d="M0 38 L34 4 L180 4" /></svg>
+            <span class="tag-dot" />
+            <span class="tag-label"><span class="tag-text">{{ t(`story.${l.key}`) }}</span></span>
           </div>
         </div>
       </div>
