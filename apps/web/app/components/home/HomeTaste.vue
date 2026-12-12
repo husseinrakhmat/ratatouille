@@ -1,192 +1,232 @@
 <script setup lang="ts">
 import { formatPrice, pickText, type Locale } from '@ratatouille/shared/i18n';
 import { dishImage } from '~/data/showcase';
-import { TASTES, SWEEP, angleOf } from '~/data/taste';
+import { TASTES } from '~/data/taste';
 
 /**
- * Ta'm murvati. Cho'yan plita ustida mis murvat: uni barmoq yoki sichqoncha bilan burasiz,
- * har bo'linmada "chiq" etib to'xtaydi. Murvat atrofidagi gaz olovi tanlangan taomning
- * qizg'inligiga qarab ko'tariladi, shkala yoyi rangga to'ladi.
- * Taom almashganda eskisi qorong'ilikka cho'kadi, yangisi bug' ichidan ko'tariladi.
+ * Ta'm g'ildiragi. Sommelye "aroma g'ildiragi" va soat bezeli ruhida: ingichka shkala,
+ * egri chiziq bo'ylab yozilgan ta'm nomlari, tepada qotib turgan oltin ko'rsatkich.
+ * G'ildirakni sudrab (inersiya bilan), so'zni bosib yoki strelkalar bilan burasiz — tanlangan
+ * ta'm ko'rsatkich ostiga "chiq" etib o'tiradi. O'rtadagi taom bir vaqtda almashadi:
+ * eskisi g'ildirak yo'nalishida aylanib ketayotganda yangisi qarama-qarshi tomondan kiradi.
  */
 const { t, locale } = useI18n();
 const lang = computed(() => locale.value as Locale);
 const { data: menu } = await useMenu();
 const cart = useCart();
 const flyToCart = useFlyToCart();
+const uid = useId();
+
+const N = TASTES.length;
+const STEP = 360 / N;
+const START = 3; // "To'yimli" — osh
 
 const items = computed(() => menu.value.flatMap((c) => c.items));
-const idx = ref(3);
-const shown = ref(3);
+/** live — ko'rsatkich ostidagi so'z (sudrash paytida ham), shown — ekrandagi taom. */
+const live = ref(START);
+const shown = ref(START);
 const taste = computed(() => TASTES[shown.value]!);
 const dish = computed(() => items.value.find((i) => i.slug === taste.value.slug));
-const name = computed(() => (dish.value ? pickText(dish.value.name, lang.value) : ''));
+const nameOf = (slug: string) => {
+  const d = items.value.find((i) => i.slug === slug);
+  return d ? pickText(d.name, lang.value) : '';
+};
+const name = computed(() => nameOf(taste.value.slug));
 const why = computed(() => t(`taste.why${taste.value.key[0]!.toUpperCase()}${taste.value.key.slice(1)}`));
 const justAdded = ref(false);
 
 const root = ref<HTMLElement>();
-const knob = ref<HTMLElement>();
-const dial = ref<HTMLElement>();
-const FLAMES = 34;
-const TICKS = 41;
+const wheel = ref<HTMLElement>();
+const bezel = ref<HTMLElement>();
+
+// Shkala: 60 ta ingichka chiziq, ta'm joylarida uzunroq.
+const TICKS = 60;
+const MAJOR = TICKS / N;
+// Yo'l pastdan boshlanadi (soat yo'nalishida), shunda hech bir so'z yo'lning boshi/oxirida kesilib qolmaydi:
+// tepa — 50%, i-so'z — tepadan i·72° keyin.
+const orbitPath = (r: number) => `M100,100 m0,${r} a${r},${r} 0 1,1 0,-${2 * r} a${r},${r} 0 1,1 0,${2 * r}`;
+const wordOffset = (i: number) => `${(50 + (i / N) * 100) % 100}%`;
 
 let motion: ReturnType<typeof useMotion> | undefined;
 let ctx: gsap.Context | undefined;
-const rot = { a: angleOf(3) };
-let setRot: ((v: number) => void) | undefined;
-let spinning = false;
-let swapping = false;
+const state = { r: -START * STEP };
+let setBezel: ((v: number) => void) | undefined;
+let busySpin = false;
 
-// ── shkala yoyi: -120° dan murvat burchagigacha rang bilan to'ladi ──────
-const arcLen = ref(0);
-function paint(a: number) {
-  setRot?.(a);
-  arcLen.value = Math.max(0, Math.min(1, (a + SWEEP / 2) / SWEEP)) * (SWEEP / 360);
-}
+const mod = (n: number) => ((n % N) + N) % N;
+const indexAt = (r: number) => mod(Math.round(-r / STEP));
 
-function nearest(a: number) {
-  const step = SWEEP / (TASTES.length - 1);
-  return Math.max(0, Math.min(TASTES.length - 1, Math.round((a + SWEEP / 2) / step)));
-}
-
-function tick(i: number) {
-  if (!motion || !root.value) return;
-  navigator.vibrate?.(6);
-  const label = root.value.querySelector(`[data-label="${i}"] > span`);
-  motion.gsap.fromTo(label, { scale: 1.25 }, { scale: 1, duration: 0.6, ease: 'expo.out', overwrite: 'auto' });
-  motion.gsap.fromTo(knob.value!, { scale: 0.97 }, { scale: 1, duration: 0.45, ease: 'expo.out', overwrite: 'auto' });
-}
-
-function snapTo(i: number, duration = 0.8) {
-  if (!motion) return;
-  motion.gsap.to(rot, { a: angleOf(i), duration, ease: 'expo.out', overwrite: true, onUpdate: () => paint(rot.a) });
-}
-
-function choose(i: number) {
-  if (spinning) return;
-  if (i !== idx.value) {
-    idx.value = i;
-    tick(i);
+function paint() {
+  setBezel?.(state.r);
+  const n = indexAt(state.r);
+  if (n !== live.value) {
+    live.value = n;
+    tick();
   }
-  snapTo(i);
 }
 
-// ── sudrash ─────────────────────────────────────────────────────────
+function tick() {
+  if (!motion || motion.reduced) return;
+  navigator.vibrate?.(4);
+  motion.gsap.fromTo(root.value!.querySelector('.tt-marker'), { scaleY: 1.6 }, { scaleY: 1, duration: 0.5, ease: 'expo.out', overwrite: 'auto' });
+}
+
+function settle(target: number, duration: number, ease = 'expo.out') {
+  if (!motion) return;
+  motion.gsap.to(state, {
+    r: target,
+    duration,
+    ease,
+    overwrite: true,
+    onUpdate: paint,
+    onComplete: () => {
+      busySpin = false;
+      commit();
+    },
+  });
+}
+
+/** Eng qisqa yo'l bilan i-ta'mga buradi. */
+function choose(i: number) {
+  if (busySpin) return;
+  let d = mod(i - indexAt(state.r));
+  if (d > N / 2) d -= N;
+  if (!d) return;
+  const target = Math.round(state.r / STEP) * STEP - d * STEP;
+  commit(i);
+  settle(target, 0.95);
+}
+
+// ── sudrash (inersiya bilan) ────────────────────────────────────────
 let dragging = false;
-let startPointer = 0;
-let startAngle = 0;
-const pointerAngle = (e: PointerEvent) => {
-  const r = dial.value!.getBoundingClientRect();
-  return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+let lastA = 0;
+let lastT = 0;
+let vel = 0;
+let moved = 0;
+let downWord: number | null = null;
+const angleOf = (e: PointerEvent) => {
+  const b = wheel.value!.getBoundingClientRect();
+  return (Math.atan2(e.clientY - (b.top + b.height / 2), e.clientX - (b.left + b.width / 2)) * 180) / Math.PI;
 };
 function down(e: PointerEvent) {
-  if (spinning) return;
+  if (busySpin || e.button > 0) return;
+  const w = (e.target as Element).closest<SVGElement>('[data-word]');
+  downWord = w ? Number(w.dataset.word) : null;
   dragging = true;
+  moved = 0;
+  vel = 0;
   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  startPointer = pointerAngle(e);
-  startAngle = rot.a;
-  motion?.gsap.killTweensOf(rot);
+  lastA = angleOf(e);
+  lastT = performance.now();
+  motion?.gsap.killTweensOf(state);
   root.value?.classList.add('is-grab');
 }
 function move(e: PointerEvent) {
   if (!dragging) return;
-  let d = pointerAngle(e) - startPointer;
+  const a = angleOf(e);
+  let d = a - lastA;
   if (d > 180) d -= 360;
   if (d < -180) d += 360;
-  const limit = SWEEP / 2;
-  let a = startAngle + d;
-  // chegaradan o'tganda kauchukdek qarshilik qiladi
-  if (a > limit) a = limit + (a - limit) * 0.2;
-  if (a < -limit) a = -limit + (a + limit) * 0.2;
-  rot.a = a;
-  paint(a);
-  const n = nearest(a);
-  if (n !== idx.value) {
-    idx.value = n;
-    tick(n);
-  }
+  const now = performance.now();
+  const dt = Math.max(8, now - lastT);
+  vel = vel * 0.6 + (d / dt) * 0.4; // daraja / ms, silliqlangan
+  lastA = a;
+  lastT = now;
+  moved += Math.abs(d);
+  state.r += d;
+  paint();
 }
 function up() {
   if (!dragging) return;
   dragging = false;
   root.value?.classList.remove('is-grab');
-  snapTo(idx.value);
+  // deyarli qimirlamagan bo'lsa — bu bosish: so'z ustida edi, o'shani tanlaymiz
+  if (moved < 3 && downWord !== null) {
+    snapBack();
+    return choose(downWord);
+  }
+  if (performance.now() - lastT > 90) vel = 0; // to'xtab qo'yib yuborilgan
+  const projected = state.r + vel * 260;
+  const target = Math.round(projected / STEP) * STEP;
+  settle(target, Math.min(1.6, 0.7 + Math.abs(target - state.r) / 260));
+}
+function snapBack() {
+  state.r = Math.round(state.r / STEP) * STEP;
+  paint();
 }
 function key(e: KeyboardEvent) {
-  const map: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
+  const map: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
   if (e.key === 'Home') choose(0);
-  else if (e.key === 'End') choose(TASTES.length - 1);
-  else if (map[e.key]) choose(Math.max(0, Math.min(TASTES.length - 1, idx.value + map[e.key]!)));
+  else if (e.key === 'End') choose(N - 1);
+  else if (map[e.key]) choose(mod(live.value + map[e.key]!));
   else return;
   e.preventDefault();
 }
 
-// ── "Meni hayron qoldir": murvat bir necha bo'linmadan sekinlashib o'tadi ──
+// ── "Meni hayron qoldir": g'ildirak ikki aylanib, sekinlashib to'xtaydi ──
 function surprise() {
-  if (!motion || spinning) return;
-  const { gsap } = motion;
-  spinning = true;
-  let target = idx.value;
-  while (target === idx.value) target = Math.floor(Math.random() * TASTES.length);
-  const path: number[] = [];
-  let cur = idx.value;
-  for (let k = 0; k < 6; k++) {
-    let n = cur;
-    while (n === cur) n = Math.floor(Math.random() * TASTES.length);
-    path.push(n);
-    cur = n;
-  }
-  if (path[path.length - 1] !== target) path.push(target);
-  const tl = gsap.timeline({
-    onComplete: () => {
-      spinning = false;
-      swap();
-    },
-  });
-  path.forEach((n, k) => {
-    const d = 0.14 + k * k * 0.03;
-    tl.to(rot, { a: angleOf(n), duration: d, ease: k === path.length - 1 ? 'expo.out' : 'power2.inOut', onUpdate: () => paint(rot.a) })
-      .add(() => {
-        idx.value = n;
-        tick(n);
-      });
-  });
+  if (!motion || busySpin) return;
+  const cur = indexAt(state.r);
+  let target = cur;
+  while (target === cur) target = Math.floor(Math.random() * N);
+  const d = mod(target - cur);
+  busySpin = true;
+  const base = Math.round(state.r / STEP) * STEP;
+  settle(base - (d + N * 2) * STEP, motion.reduced ? 0.01 : 2.8, 'power4.out');
 }
 
-// ── taom almashishi ─────────────────────────────────────────────────
-watch(idx, () => {
-  if (!spinning) swap();
-});
+// ── taom almashishi (eskisi va yangisi bir vaqtda) ───────────────────
+function commit(i = indexAt(state.r)) {
+  if (i === shown.value) return;
+  const prev = shown.value;
+  let d = mod(i - prev);
+  if (d > N / 2) d -= N;
+  swap(prev, i, d >= 0 ? 1 : -1);
+}
 
-async function swap() {
-  if (!motion || swapping || idx.value === shown.value) return;
-  swapping = true;
-  const { gsap } = motion;
+function swap(prev: number, next: number, dir: number) {
   const el = root.value!;
-  const next = TASTES[idx.value]!;
-  gsap.to(el, { '--glow': next.glow, '--heat': next.heat, duration: 1.2, ease: 'power2.out' });
-  await new Promise<void>((done) => {
-    gsap.timeline({ onComplete: done, defaults: { ease: 'power2.in' } })
-      .to(el.querySelector('.tt-plate'), { y: 50, scale: 0.9, autoAlpha: 0, filter: 'blur(14px) brightness(0.4)', duration: 0.4 }, 0)
-      .to(el.querySelectorAll('.tt-nw'), { yPercent: -110, duration: 0.3, stagger: 0.02 }, 0)
-      .to(el.querySelectorAll('.tt-fade'), { autoAlpha: 0, y: -8, filter: 'blur(6px)', duration: 0.3 }, 0);
+  if (!motion || motion.reduced) {
+    shown.value = next;
+    el.style.setProperty('--glow', TASTES[next]!.glow);
+    motion?.gsap.set(el.querySelectorAll('.tt-plate'), { autoAlpha: 0 });
+    motion?.gsap.set(el.querySelector(`.tt-plate[data-i="${next}"]`), { autoAlpha: 1 });
+    return;
+  }
+  const { gsap } = motion;
+  const outP = el.querySelector(`.tt-plate[data-i="${prev}"]`);
+  const inP = el.querySelector(`.tt-plate[data-i="${next}"]`);
+  // tez bosib o'tilsa, yarim yo'lda qolgan boshqa likopchalar ham yashirinadi
+  el.querySelectorAll<HTMLElement>('.tt-plate').forEach((p) => {
+    if (p !== outP && p !== inP) gsap.to(p, { autoAlpha: 0, duration: 0.3, overwrite: true });
   });
-  shown.value = idx.value;
-  await nextTick();
-  reveal();
-  swapping = false;
-  if (idx.value !== shown.value) swap();
+  gsap.to(el, { '--glow': TASTES[next]!.glow, duration: 1.4, ease: 'power2.inOut' });
+  gsap.timeline()
+    .set(outP, { zIndex: 1 }, 0)
+    .to(outP, { rotate: -48 * dir, xPercent: -14 * dir, scale: 0.86, duration: 1, ease: 'power3.inOut', overwrite: true }, 0)
+    .to(outP, { autoAlpha: 0, filter: 'blur(8px)', duration: 0.6, ease: 'power1.in' }, 0.25)
+    .set(outP, { filter: 'none', zIndex: 0 })
+    .set(inP, { zIndex: 2 }, 0)
+    .fromTo(inP, { rotate: 48 * dir, xPercent: 14 * dir, scale: 0.86, autoAlpha: 0, filter: 'blur(8px)' }, { autoAlpha: 1, filter: 'blur(0px)', duration: 0.6, ease: 'power1.out', overwrite: true }, 0.05)
+    .to(inP, { rotate: 0, xPercent: 0, scale: 1, duration: 1.1, ease: 'power3.inOut', clearProps: 'filter' }, 0.05)
+    .fromTo(el.querySelector('.tt-plate-shadow'), { opacity: 0.4 }, { opacity: 1, duration: 1, ease: 'power3.out' }, 0.2)
+    // karta matni: so'zlar niqob ostidan, qolgani xiralikdan
+    .to(el.querySelectorAll('.tt-nw'), { yPercent: -110, duration: 0.3, stagger: 0.02, ease: 'power2.in' }, 0)
+    .to(el.querySelectorAll('.tt-fade'), { autoAlpha: 0, y: -6, filter: 'blur(6px)', duration: 0.28, stagger: 0.02, ease: 'power2.in' }, 0)
+    .add(() => {
+      shown.value = next;
+      nextTick(revealText);
+    }, 0.32);
 }
 
-function reveal(delay = 0) {
+function revealText() {
   if (!motion) return;
   const { gsap } = motion;
   const el = root.value!;
-  gsap.timeline({ delay, defaults: { ease: 'expo.out' } })
-    .fromTo(el.querySelector('.tt-plate'), { y: 80, scale: 0.88, autoAlpha: 0, filter: 'blur(18px) brightness(0.4)' }, { y: 0, scale: 1, autoAlpha: 1, filter: 'blur(0px) brightness(1)', duration: 1.3, clearProps: 'filter' }, 0)
-    .fromTo(el.querySelectorAll('.tt-steam path'), { strokeDashoffset: 1, y: 20, autoAlpha: 0.6 }, { strokeDashoffset: 0, y: -40, autoAlpha: 0, duration: 2.2, stagger: 0.18, ease: 'power1.out' }, 0.2)
-    .fromTo(el.querySelectorAll('.tt-nw'), { yPercent: 110 }, { yPercent: 0, duration: 1, stagger: 0.05 }, 0.2)
-    .fromTo(el.querySelectorAll('.tt-fade'), { autoAlpha: 0, y: 14, filter: 'blur(6px)' }, { autoAlpha: 1, y: 0, filter: 'blur(0px)', duration: 0.9, stagger: 0.07, clearProps: 'filter' }, 0.35);
+  gsap.timeline({ defaults: { ease: 'expo.out' } })
+    .fromTo(el.querySelectorAll('.tt-nw'), { yPercent: 110 }, { yPercent: 0, duration: 0.9, stagger: 0.05 }, 0)
+    .fromTo(el.querySelectorAll('.tt-fade'), { autoAlpha: 0, y: 12, filter: 'blur(6px)' }, { autoAlpha: 1, y: 0, filter: 'blur(0px)', duration: 0.8, stagger: 0.06, clearProps: 'filter' }, 0.08)
+    .fromTo(el.querySelectorAll('.tt-heat-bar i'), { scaleX: 0 }, { scaleX: 1, duration: 0.9, stagger: 0.08 }, 0.2);
 }
 
 function add(e: MouseEvent) {
@@ -195,53 +235,73 @@ function add(e: MouseEvent) {
   cart.add({ id: d.id, slug: d.slug, price: d.price });
   justAdded.value = true;
   setTimeout(() => (justAdded.value = false), 1600);
-  flyToCart(root.value?.querySelector('.tt-plate img') ?? (e.currentTarget as Element), d.slug);
+  flyToCart(root.value?.querySelector(`.tt-plate[data-i="${shown.value}"] img`) ?? (e.currentTarget as Element), d.slug);
 }
 
-// ── 3D: plita sichqonchaga qarab ozgina egiladi, soya teskari siljiydi ──
-let tiltX: ((v: number) => void) | undefined;
-let tiltY: ((v: number) => void) | undefined;
+// ── 3D: g'ildirak sichqonchaga qarab ozgina egiladi, taom soyasi teskari siljiydi ──
+let tilt: ((nx: number, ny: number) => void) | undefined;
 function hover(e: PointerEvent) {
-  if (!tiltX || e.pointerType === 'touch') return;
-  const r = root.value!.getBoundingClientRect();
-  const nx = (e.clientX - r.left) / r.width - 0.5;
-  const ny = (e.clientY - r.top) / r.height - 0.5;
-  tiltX(-ny * 10);
-  tiltY?.(nx * 12);
-  root.value!.style.setProperty('--sx', `${-nx * 26}px`);
-  root.value!.style.setProperty('--sy', `${18 - ny * 16}px`);
+  if (!tilt || e.pointerType === 'touch') return;
+  const b = root.value!.getBoundingClientRect();
+  tilt((e.clientX - b.left) / b.width - 0.5, (e.clientY - b.top) / b.height - 0.5);
 }
+
+const heatBars = [1, 2, 3];
 
 onMounted(() => {
   motion = useMotion();
   const { gsap, reduced } = motion;
-  setRot = gsap.quickSetter(knob.value!, 'rotation', 'deg') as (v: number) => void;
-  paint(rot.a);
   const el = root.value!;
-  el.style.setProperty('--glow', TASTES[idx.value]!.glow);
+  setBezel = gsap.quickSetter(bezel.value!, 'rotation', 'deg') as (v: number) => void;
+  setBezel(state.r);
+  el.style.setProperty('--glow', TASTES[START]!.glow);
+  gsap.set(el.querySelectorAll('.tt-plate'), { autoAlpha: 0 });
+  gsap.set(el.querySelector(`.tt-plate[data-i="${START}"]`), { autoAlpha: 1, zIndex: 2 });
+
   if (!reduced && matchMedia('(pointer: fine)').matches) {
-    tiltX = gsap.quickTo(dial.value!, 'rotationX', { duration: 1.2, ease: 'expo.out' });
-    tiltY = gsap.quickTo(dial.value!, 'rotationY', { duration: 1.2, ease: 'expo.out' });
+    const o = { duration: 1.4, ease: 'expo.out' };
+    const wrap = el.querySelector('.tt-plate-wrap')!;
+    const shadow = el.querySelector('.tt-plate-shadow')!;
+    const rx = gsap.quickTo(wheel.value!, 'rotationX', o);
+    const ry = gsap.quickTo(wheel.value!, 'rotationY', o);
+    const px = gsap.quickTo(wrap, 'x', o);
+    const py = gsap.quickTo(wrap, 'y', o);
+    const sx = gsap.quickTo(shadow, 'x', o);
+    const sy = gsap.quickTo(shadow, 'y', o);
+    tilt = (nx, ny) => {
+      rx(-ny * 9);
+      ry(nx * 11);
+      px(nx * 10);
+      py(ny * 8);
+      sx(-nx * 18);
+      sy(14 - ny * 12);
+    };
   }
+
+  if (reduced) return;
   requestAnimationFrame(() => {
     ctx = gsap.context(() => {
-      gsap.set('.tt-plate, .tt-fade', { autoAlpha: 0 });
       gsap.set('.tt-nw', { yPercent: 110 });
-      gsap.set(el, { '--heat': 0 });
-      gsap.timeline({ scrollTrigger: { trigger: el, start: 'top 68%', once: true }, defaults: { ease: 'expo.out' } })
+      gsap.set('.tt-fade, .tt-card', { autoAlpha: 0 });
+      gsap.timeline({ scrollTrigger: { trigger: el, start: 'top 66%', once: true }, defaults: { ease: 'expo.out' } })
         .fromTo('.tt-eyebrow', { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.8 })
         .fromTo('.tt-title .line-inner', { yPercent: 115 }, { yPercent: 0, duration: 1.2, stagger: 0.1 }, 0.05)
         .fromTo('.tt-lead', { y: 16, autoAlpha: 0, filter: 'blur(6px)' }, { y: 0, autoAlpha: 1, filter: 'blur(0px)', duration: 1, clearProps: 'filter' }, 0.3)
-        .fromTo('.tt-ring', { scale: 0.6, rotate: -50, autoAlpha: 0, filter: 'blur(12px)' }, { scale: 1, rotate: 0, autoAlpha: 1, filter: 'blur(0px)', duration: 1.6, clearProps: 'filter' }, 0.15)
-        .fromTo('.tt-label', { '--rp': 0, autoAlpha: 0 }, { '--rp': 1, autoAlpha: 1, duration: 1.3, stagger: 0.07 }, 0.45)
-        .fromTo(knob.value!, { y: -70, scale: 1.25, autoAlpha: 0 }, { y: 0, scale: 1, autoAlpha: 1, duration: 1.1 }, 0.55)
-        .fromTo('.tt-knob-shadow', { scale: 1.5, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 1.1 }, 0.55)
-        // gaz yonadi: olov noldan "guv" etib ko'tariladi
-        .to(el, { '--heat': TASTES[idx.value]!.heat, duration: 1.4, ease: 'power3.out' }, 1.15)
-        .fromTo('.tt-flames', { scale: 0.7, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.6, ease: 'power2.out' }, 1.15)
-        .fromTo('.tt-arc', { '--arc': 0 }, { '--arc': 1, duration: 1.4, ease: 'expo.inOut' }, 1.1)
-        .add(() => reveal(), 0.9)
-        .fromTo('.tt-cta', { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.9, stagger: 0.08 }, 1.3);
+        // halqalar chiziladi, shkala soat mili kabi aylanib to'ladi
+        .fromTo('.tt-hair', { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 2, ease: 'power3.inOut', stagger: 0.15 }, 0.1)
+        .fromTo('.tt-tick', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, stagger: 0.012, ease: 'power1.out' }, 0.35)
+        .fromTo(state, { r: state.r + 140 }, { r: state.r, duration: 2.4, ease: 'expo.out', onUpdate: () => setBezel?.(state.r) }, 0.3)
+        .fromTo('.tt-word', { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.2, stagger: 0.08 }, 0.7)
+        .fromTo('.tt-inner-text', { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.6 }, 1)
+        .fromTo('.tt-marker-wrap', { y: -24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 1 }, 1.2)
+        .fromTo('.tt-window', { autoAlpha: 0 }, { autoAlpha: 1, duration: 1.1, ease: 'power2.out' }, 1.3)
+        .fromTo('.tt-plate-wrap', { y: 50, scale: 0.85, autoAlpha: 0, filter: 'blur(16px)' }, { y: 0, scale: 1, autoAlpha: 1, filter: 'blur(0px)', duration: 1.6, clearProps: 'filter,transform' }, 0.6)
+        .fromTo('.tt-plate-shadow', { scale: 0.6, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 1.4 }, 0.9)
+        // karta: orqasidan arvoh nusxa ergashadi va unga qo'shilib ketadi
+        .fromTo('.tt-ghost', { yPercent: 30, autoAlpha: 0.25 }, { yPercent: 0, autoAlpha: 0, duration: 1.4 }, 0.85)
+        .fromTo('.tt-card', { yPercent: 16, autoAlpha: 0, rotateX: 12, filter: 'blur(10px)' }, { yPercent: 0, autoAlpha: 1, rotateX: 0, filter: 'blur(0px)', duration: 1.3, clearProps: 'filter' }, 0.8)
+        .add(revealText, 1.1)
+        .fromTo('.tt-cta', { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.9, stagger: 0.08 }, 1.2);
     }, el);
   });
 });
@@ -252,98 +312,112 @@ onBeforeUnmount(() => ctx?.revert());
   <section ref="root" data-tone="light" class="tt grain relative overflow-hidden py-28 text-cream md:py-36" @pointermove="hover">
     <div class="tt-glow" aria-hidden="true" />
 
-    <div class="relative z-[1] grid items-center gap-y-16 px-6 sm:px-[7vw] lg:grid-cols-[0.9fr_1.15fr_0.95fr] lg:gap-x-10">
+    <div class="relative z-[1] grid items-center gap-y-16 px-6 sm:px-[7vw] lg:grid-cols-[0.85fr_1.25fr_0.9fr] lg:gap-x-10">
       <!-- matn -->
-      <div class="lg:self-start lg:pt-10">
+      <div>
         <p class="tt-eyebrow eyebrow text-gold">{{ t('taste.eyebrow') }}</p>
-        <SplitText :text="t('taste.title')" tag="h2" class="tt-title display mt-5 text-[clamp(2.6rem,4.6vw,4.6rem)] leading-[0.95]" />
-        <p class="tt-lead mt-6 max-w-[22rem] text-[0.95rem] leading-relaxed text-cream/65">{{ t('taste.lead') }}</p>
+        <SplitText :text="t('taste.title')" tag="h2" class="tt-title display mt-5 text-[clamp(2.6rem,4.4vw,4.4rem)] leading-[0.95]" />
+        <p class="tt-lead mt-6 max-w-[22rem] text-[0.95rem] leading-relaxed text-cream/60">{{ t('taste.lead') }}</p>
         <div class="mt-9 flex flex-wrap items-center gap-4">
           <RButton class="tt-cta" :label="t('taste.surprise')" variant="outline-cream" icon="i-lucide-dices" :arrow="false" @click="surprise" />
         </div>
-        <p class="tt-cta mt-5 text-xs text-cream/40">{{ t('taste.hint') }}</p>
+        <p class="tt-cta mt-5 flex items-center gap-2 text-xs text-cream/40"><UIcon name="i-lucide-move-horizontal" class="size-3.5 shrink-0" />{{ t('taste.hint') }}</p>
       </div>
 
-      <!-- murvat -->
+      <!-- g'ildirak -->
       <div class="tt-stage">
-        <div ref="dial" class="tt-dial">
-          <div class="tt-ring">
-            <svg viewBox="0 0 200 200" class="tt-scale" aria-hidden="true">
-              <circle class="tt-track" cx="100" cy="100" r="92" pathLength="1" transform="rotate(150 100 100)" />
-              <circle class="tt-arc" cx="100" cy="100" r="92" pathLength="1" transform="rotate(150 100 100)" :style="{ '--len': arcLen }" />
-              <line v-for="n in TICKS" :key="n" x1="100" y1="2" x2="100" :y2="(n - 1) % 10 === 0 ? 11 : 7" class="tt-tick" :class="{ 'is-lit': (n - 1) / (TICKS - 1) <= arcLen / (SWEEP / 360) + 0.001 }" :transform="`rotate(${-SWEEP / 2 + (SWEEP / (TICKS - 1)) * (n - 1)} 100 100)`" />
+        <div
+          ref="wheel"
+          class="tt-wheel"
+          role="slider"
+          tabindex="0"
+          :aria-label="t('taste.dial')"
+          :aria-valuemin="0"
+          :aria-valuemax="N - 1"
+          :aria-valuenow="live"
+          :aria-valuetext="t(`taste.${TASTES[live]!.key}`)"
+          @pointerdown="down"
+          @pointermove="move"
+          @pointerup="up"
+          @pointercancel="up"
+          @keydown="key"
+        >
+          <!-- qotib turgan qatlam: halqalar va tepadagi oltin "oyna" -->
+          <svg viewBox="0 0 200 200" class="tt-fixed" aria-hidden="true">
+            <circle class="tt-hair" cx="100" cy="100" r="98" pathLength="1" />
+            <circle class="tt-hair tt-hair--in" cx="100" cy="100" r="61" pathLength="1" />
+            <circle class="tt-window" cx="100" cy="100" r="88.5" pathLength="1" transform="rotate(-106 100 100)" />
+          </svg>
+          <div class="tt-marker-wrap" aria-hidden="true">
+            <span class="tt-marker" />
+          </div>
+
+          <!-- aylanadigan bezel: shkala va ta'm nomlari -->
+          <div ref="bezel" class="tt-bezel">
+            <svg viewBox="0 0 200 200" class="tt-bezel-svg">
+              <defs>
+                <path :id="`${uid}-orbit`" :d="orbitPath(76)" />
+                <path :id="`${uid}-inner`" :d="orbitPath(65)" />
+              </defs>
+              <line
+                v-for="n in TICKS"
+                :key="n"
+                class="tt-tick"
+                :class="{ 'is-major': (n - 1) % MAJOR === 0 }"
+                x1="100"
+                :y1="(n - 1) % MAJOR === 0 ? 4 : 6.5"
+                x2="100"
+                y2="9.5"
+                :transform="`rotate(${(360 / TICKS) * (n - 1)} 100 100)`"
+              />
+              <text v-for="(ts, i) in TASTES" :key="ts.key" class="tt-word" :class="{ 'is-on': live === i }" :data-word="i" data-cursor="link">
+                <textPath :href="`#${uid}-orbit`" :startOffset="wordOffset(i)" text-anchor="middle">{{ t(`taste.${ts.key}`) }}</textPath>
+              </text>
+              <text class="tt-inner-text" aria-hidden="true">
+                <textPath :href="`#${uid}-inner`" startOffset="0%" textLength="398" lengthAdjust="spacing">RATATOUILLE · {{ t('taste.eyebrow').toUpperCase() }} · RATATOUILLE · {{ t('taste.eyebrow').toUpperCase() }} ·</textPath>
+              </text>
             </svg>
-            <button
-              v-for="(ts, i) in TASTES"
-              :key="ts.key"
-              type="button"
-              class="tt-label"
-              :class="{ 'is-on': idx === i }"
-              :data-label="i"
-              :style="{ '--a': `${angleOf(i)}deg` }"
-              tabindex="-1"
-              data-cursor="link"
-              @click="choose(i)"
-            >
-              <span>{{ t(`taste.${ts.key}`) }}</span>
-            </button>
           </div>
 
-          <div class="tt-flames" aria-hidden="true">
-            <span v-for="n in FLAMES" :key="n" class="tt-flame" :style="{ '--t': `${(360 / FLAMES) * n}deg`, '--d': `${(n * 37) % 100 / 100}` }" />
-          </div>
-
-          <span class="tt-knob-shadow" aria-hidden="true" />
-          <div
-            ref="knob"
-            class="tt-knob"
-            role="slider"
-            tabindex="0"
-            :aria-label="t('taste.dial')"
-            :aria-valuemin="0"
-            :aria-valuemax="TASTES.length - 1"
-            :aria-valuenow="idx"
-            :aria-valuetext="t(`taste.${TASTES[idx]!.key}`)"
-            data-cursor="link"
-            @pointerdown="down"
-            @pointermove="move"
-            @pointerup="up"
-            @pointercancel="up"
-            @keydown="key"
-          >
-            <span class="tt-knob-grip" />
-            <span class="tt-knob-cap" />
-            <span class="tt-knob-mark" />
+          <!-- o'rtadagi taom -->
+          <span class="tt-plate-shadow" aria-hidden="true" />
+          <div class="tt-plate-wrap">
+            <div class="tt-plate-spin">
+              <div v-for="(ts, i) in TASTES" :key="ts.key" class="tt-plate" :data-i="i">
+                <img :src="dishImage(ts.slug)" :alt="nameOf(ts.slug)" width="900" height="900" draggable="false" :loading="i === START ? 'eager' : 'lazy'" />
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- taom -->
-      <div class="tt-result text-center lg:text-left" aria-live="polite">
-        <div class="tt-plate-zone">
-          <svg viewBox="0 0 120 80" class="tt-steam" aria-hidden="true">
-            <path d="M40 78 C 30 60, 52 52, 40 34 S 46 8, 38 0" pathLength="1" />
-            <path d="M60 78 C 70 58, 48 48, 62 30 S 54 10, 62 0" pathLength="1" />
-            <path d="M80 78 C 72 62, 92 50, 80 34 S 86 12, 78 0" pathLength="1" />
-          </svg>
-          <div class="tt-plate">
-            <img :src="dishImage(taste.slug)" :alt="name" />
+      <!-- tushuntirish kartasi -->
+      <div class="relative mx-auto w-full max-w-[26rem] [perspective:1200px]" aria-live="polite">
+        <span class="tt-ghost" aria-hidden="true" />
+        <article class="tt-card">
+          <div class="tt-fade flex items-center justify-between text-[0.68rem] font-semibold tracking-[0.18em] uppercase">
+            <span class="text-gold">{{ t(`taste.${taste.key}`) }}</span>
+            <span class="text-cream/40 tabular-nums">{{ String(shown + 1).padStart(2, '0') }} / {{ String(N).padStart(2, '0') }}</span>
           </div>
-        </div>
-        <p class="tt-fade eyebrow mt-4 text-gold">{{ t(`taste.${taste.key}`) }}</p>
-        <h3 class="mt-3 font-serif text-[clamp(2rem,3vw,2.9rem)] leading-none font-semibold">
-          <span v-for="(w, i) in name.split(' ')" :key="`${shown}-${i}`" class="tt-nw-mask"><span class="tt-nw">{{ w }}</span></span>
-        </h3>
-        <p class="tt-fade mx-auto mt-4 max-w-[20rem] text-sm leading-relaxed text-cream/65 lg:mx-0">{{ why }}</p>
-        <div class="tt-fade mt-6 flex items-center justify-center gap-5 lg:justify-start">
-          <span class="flex items-center gap-1" :aria-label="`${t('taste.heat')}: ${Math.round(taste.heat)}/3`">
-            <UIcon v-for="n in 3" :key="n" name="i-lucide-flame" class="size-4" :class="n <= Math.round(taste.heat) ? 'text-[var(--glow)]' : 'text-cream/20'" />
-          </span>
-          <span v-if="dish" class="font-serif text-xl italic tabular-nums">{{ formatPrice(dish.price, lang) }}</span>
-        </div>
-        <div class="tt-fade mt-7 flex justify-center lg:justify-start">
-          <RButton :label="justAdded ? t('taste.added') : t('taste.add')" variant="cream" :icon="justAdded ? 'i-lucide-check' : 'i-lucide-shopping-bag'" :arrow="false" @click="add" />
-        </div>
+          <h3 class="mt-5 font-serif text-[clamp(2rem,2.8vw,2.7rem)] leading-[1.02] font-semibold">
+            <span v-for="(w, i) in name.split(' ')" :key="`${shown}-${i}`" class="tt-nw-mask"><span class="tt-nw">{{ w }}</span></span>
+          </h3>
+          <p class="tt-fade mt-4 text-[0.88rem] leading-relaxed text-cream/60">{{ why }}</p>
+
+          <div class="tt-fade mt-6 flex items-end justify-between gap-4 border-t border-cream/10 pt-5">
+            <div class="min-w-0 flex-1">
+              <p class="text-[0.62rem] tracking-[0.16em] text-cream/40 uppercase">{{ t('taste.heat') }}</p>
+              <div class="tt-heat-bar mt-3 max-w-[6rem]" :aria-label="`${t('taste.heat')}: ${Math.round(taste.heat)}/3`">
+                <i v-for="n in heatBars" :key="n" :class="{ 'is-on': n <= Math.round(taste.heat) }" />
+              </div>
+            </div>
+            <p v-if="dish" class="shrink-0 font-serif text-xl whitespace-nowrap italic tabular-nums">{{ formatPrice(dish.price, lang) }}</p>
+          </div>
+
+          <div class="tt-fade mt-6">
+            <RButton class="w-full" :label="justAdded ? t('taste.added') : t('taste.add')" variant="cream" :icon="justAdded ? 'i-lucide-check' : 'i-lucide-shopping-bag'" :arrow="false" @click="add" />
+          </div>
+        </article>
       </div>
     </div>
   </section>
@@ -352,248 +426,216 @@ onBeforeUnmount(() => ctx?.revert());
 <style scoped>
 .tt {
   --glow: #e08a3c;
-  --heat: 0;
-  --sx: 0px;
-  --sy: 18px;
-  background: #171110;
+  background: #120e0d;
 }
-/* plita ustidagi iliq nur: tanlangan ta'm rangida, sekin "nafas oladi" */
+/* tanlangan ta'm rangidagi juda mayin nur — fon tirik, lekin ko'zga tashlanmaydi */
 .tt-glow {
   position: absolute;
   left: 50%;
-  top: 52%;
-  width: min(70rem, 140vw);
+  top: 50%;
+  width: min(64rem, 130vw);
   aspect-ratio: 1;
   translate: -50% -50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 34%, transparent), transparent 70%);
-  opacity: calc(0.35 + var(--heat) * 0.15);
-  animation: tt-breathe 6s ease-in-out infinite;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 22%, transparent), transparent 72%);
+  animation: tt-breathe 9s ease-in-out infinite;
   pointer-events: none;
 }
 @keyframes tt-breathe {
-  50% { transform: scale(1.06); opacity: calc(0.3 + var(--heat) * 0.12); }
+  50% { transform: scale(1.05); opacity: 0.8; }
 }
 
 .tt-stage {
-  perspective: 1200px;
+  perspective: 1400px;
   display: grid;
   place-items: center;
 }
-.tt-dial {
-  --size: min(30rem, 64vw);
-  --label-r: calc(var(--size) * 0.56);
+.tt-wheel {
+  --size: min(36rem, 72vw);
+  @media (min-width: 1024px) {
+    --size: min(36rem, 40vw);
+  }
   position: relative;
   width: var(--size);
   aspect-ratio: 1;
   transform-style: preserve-3d;
-}
-.tt-ring,
-.tt-scale {
-  position: absolute;
-  inset: 0;
-}
-.tt-scale {
-  overflow: visible;
-}
-.tt-track,
-.tt-arc {
-  fill: none;
-  stroke-width: 1.2;
-}
-.tt-track {
-  stroke: rgb(239 231 217 / 0.12);
-  stroke-dasharray: 0.6667 1;
-}
-.tt-arc {
-  --arc: 1;
-  stroke: var(--glow);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-dasharray: calc(var(--len) * var(--arc)) 1;
-  filter: drop-shadow(0 0 6px var(--glow));
-  transition: stroke 0.6s;
-}
-.tt-tick {
-  stroke: rgb(239 231 217 / 0.22);
-  stroke-width: 1;
-  transition: stroke 0.4s;
-}
-.tt-tick.is-lit {
-  stroke: var(--glow);
-}
-
-.tt-label {
-  --rp: 1;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(-1 * var(--label-r) * var(--rp))) rotate(calc(-1 * var(--a)));
-  padding: 0.35rem 0.7rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgb(239 231 217 / 0.42);
-  white-space: nowrap;
-  transition: color 0.5s var(--ease-out-expo), background 0.5s var(--ease-out-expo);
-}
-.tt-label > span {
-  display: inline-block;
-}
-.tt-label:hover {
-  color: var(--color-cream);
-}
-.tt-label.is-on {
-  color: var(--color-cream);
-  background: color-mix(in srgb, var(--glow) 22%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 55%, transparent);
-}
-
-/* gaz olovi: ko'k asos, uchi to'q sariq; balandligi --heat ga bog'liq */
-.tt-flames {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.tt-flame {
-  position: absolute;
-  left: 50%;
-  bottom: 50%;
-  width: calc(var(--size) * 0.03);
-  height: calc(var(--size) * (0.018 + var(--heat) * 0.03));
-  margin-left: calc(var(--size) * -0.015);
-  transform-origin: 50% 100%;
-  transform: rotate(var(--t)) translateY(calc(var(--size) * -0.2));
-  border-radius: 50% 50% 42% 42% / 72% 72% 28% 28%;
-  background: linear-gradient(to top, #5aa2ff 0%, #2f6bff 35%, rgb(255 150 60 / calc(var(--heat) * 0.33)) 70%, transparent 100%);
-  filter: blur(1.2px);
-  mix-blend-mode: screen;
-  opacity: calc(0.55 + var(--heat) * 0.15);
-  animation: tt-flicker calc(0.11s + var(--d) * 0.12s) ease-in-out calc(var(--d) * -1s) infinite alternate;
-}
-@keyframes tt-flicker {
-  from { scale: 0.92 0.84; }
-  to { scale: 1.05 1.08; }
-}
-
-.tt-knob-shadow {
-  position: absolute;
-  left: calc(30% + var(--sx));
-  top: calc(30% + var(--sy));
-  width: 40%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: rgb(0 0 0 / 0.6);
-  filter: blur(18px);
-  transition: left 0.8s var(--ease-out-expo), top 0.8s var(--ease-out-expo);
-}
-.tt-knob {
-  position: absolute;
-  left: 30%;
-  top: 30%;
-  width: 40%;
-  aspect-ratio: 1;
-  border-radius: 50%;
   cursor: grab;
   touch-action: none;
+  border-radius: 50%;
   outline: none;
-  /* mis: aylana bo'ylab ishqalangan metall + yuqoridan yorug'lik */
-  background:
-    radial-gradient(circle at 35% 28%, rgb(255 246 226 / 0.55), transparent 42%),
-    conic-gradient(from 10deg, #8a6432, #e6c891, #9b7440, #f2dcab, #7d5a2c, #d9b779, #8a6432, #efd5a0, #8a6432);
-  box-shadow:
-    inset 0 2px 3px rgb(255 240 210 / 0.55),
-    inset 0 -6px 12px rgb(60 35 10 / 0.55),
-    0 0 0 calc(var(--size) * 0.012) #2a1d14,
-    0 0 0 calc(var(--size) * 0.016) rgb(232 201 140 / 0.25);
+  user-select: none;
 }
-.is-grab .tt-knob {
-  cursor: grabbing;
-}
-.tt-knob:focus-visible {
-  box-shadow:
-    inset 0 2px 3px rgb(255 240 210 / 0.55),
-    inset 0 -6px 12px rgb(60 35 10 / 0.55),
-    0 0 0 calc(var(--size) * 0.012) #2a1d14,
-    0 0 0 calc(var(--size) * 0.03) color-mix(in srgb, var(--glow) 70%, transparent);
-}
-/* tutqich qirralari */
-.tt-knob-grip {
+.is-grab .tt-wheel { cursor: grabbing; }
+.tt-wheel:focus-visible { box-shadow: 0 0 0 1px rgb(239 231 217 / 0.35); }
+
+.tt-fixed,
+.tt-bezel,
+.tt-bezel-svg {
   position: absolute;
-  inset: 9%;
-  border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, rgb(60 35 10 / 0.28) 0 2deg, transparent 2deg 9deg);
-  mask: radial-gradient(circle, transparent 62%, #000 63%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
-.tt-knob-cap {
-  position: absolute;
-  inset: 24%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 30%, #f6e2b5, #b08a50 60%, #7a5629);
-  box-shadow: inset 0 -3px 6px rgb(50 30 8 / 0.5), 0 2px 4px rgb(0 0 0 / 0.35);
+.tt-bezel { will-change: transform; }
+
+.tt-hair {
+  fill: none;
+  stroke: rgb(239 231 217 / 0.18);
+  stroke-width: 0.3;
+  stroke-dasharray: 1;
+  transform: rotate(-90deg);
+  transform-origin: 100px 100px;
 }
-.tt-knob-mark {
-  position: absolute;
-  left: 50%;
-  top: 6%;
-  width: 4%;
-  height: 16%;
-  translate: -50% 0;
-  border-radius: 4px;
-  background: var(--color-cream);
-  box-shadow: 0 0 10px var(--glow), 0 0 2px #fff;
+.tt-hair--in { stroke: rgb(239 231 217 / 0.1); }
+/* tepadagi oltin "oyna": tanlangan so'z ustidagi ingichka yoy */
+.tt-window {
+  fill: none;
+  stroke: var(--color-gold);
+  stroke-width: 0.45;
+  stroke-linecap: round;
+  stroke-dasharray: 0.088 0.912;
 }
 
-.tt-plate-zone {
-  position: relative;
-  width: min(19rem, 70vw);
-  aspect-ratio: 1;
-  margin: 0 auto;
+.tt-tick {
+  stroke: rgb(239 231 217 / 0.2);
+  stroke-width: 0.28;
 }
-@media (min-width: 1024px) {
-  .tt-plate-zone {
-    margin: 0;
-  }
+.tt-tick.is-major {
+  stroke: rgb(239 231 217 / 0.6);
+  stroke-width: 0.4;
+}
+
+.tt-word {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 9px;
+  fill: rgb(239 231 217 / 0.3);
+  cursor: pointer;
+  transition: fill 0.6s var(--ease-out-expo);
+}
+.tt-word:hover { fill: rgb(239 231 217 / 0.6); }
+.tt-word.is-on { fill: var(--color-cream); }
+
+.tt-inner-text {
+  font-size: 2.5px;
+  font-weight: 600;
+  fill: rgb(239 231 217 / 0.2);
+}
+
+.tt-marker-wrap {
+  position: absolute;
+  left: 50%;
+  top: -3.5%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.tt-marker {
+  display: block;
+  width: 1px;
+  height: calc(var(--size) * 0.06);
+  background: linear-gradient(to bottom, transparent, var(--color-gold));
+  transform-origin: 50% 100%;
+}
+.tt-marker-wrap::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: var(--color-gold);
+  box-shadow: 0 0 12px 2px color-mix(in srgb, var(--color-gold) 55%, transparent);
+}
+
+/* taom: halqa ichida, mayin soya ustida, juda sekin aylanadi */
+.tt-plate-shadow {
+  position: absolute;
+  left: 23%;
+  top: 23%;
+  width: 54%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.7), transparent 72%);
+  transform: translate3d(0, 14px, 0);
+  filter: blur(6px);
+  pointer-events: none;
+}
+.tt-plate-wrap {
+  position: absolute;
+  inset: 21.5%;
+  pointer-events: none;
+}
+.tt-plate-spin {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: tt-spin 140s linear infinite;
+}
+@keyframes tt-spin { to { transform: rotate(360deg); } }
+.tt-plate {
+  position: absolute;
+  inset: 0;
 }
 .tt-plate img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  filter: drop-shadow(0 24px 30px rgb(0 0 0 / 0.55)) drop-shadow(0 0 40px color-mix(in srgb, var(--glow) 35%, transparent));
+  user-select: none;
+  filter: drop-shadow(0 18px 30px rgb(0 0 0 / 0.45));
 }
-.tt-steam {
+
+/* karta: qorong'i shisha, ingichka chegara */
+.tt-card,
+.tt-ghost {
+  border-radius: 1.75rem;
+}
+.tt-card {
+  position: relative;
+  padding: 1.75rem;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02));
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 30px 60px -30px rgb(0 0 0 / 0.7);
+  transform-origin: 50% 100%;
+}
+.tt-ghost {
   position: absolute;
-  left: 50%;
-  bottom: 62%;
-  width: 60%;
-  translate: -50% 0;
-  overflow: visible;
-  z-index: 2;
-}
-.tt-steam path {
-  fill: none;
-  stroke: rgb(255 248 236 / 0.5);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  filter: blur(3px);
+  inset: 0;
+  background: rgb(255 255 255 / 0.05);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
   opacity: 0;
+  pointer-events: none;
 }
+
 .tt-nw-mask {
   display: inline-block;
   overflow: hidden;
-  padding-bottom: 0.08em;
-  margin-right: 0.22em;
   vertical-align: bottom;
+  padding-bottom: 0.08em;
+  margin-right: 0.25em;
 }
-.tt-nw {
-  display: inline-block;
+.tt-nw { display: inline-block; }
+
+.tt-heat-bar {
+  display: flex;
+  gap: 4px;
 }
+.tt-heat-bar i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(239 231 217 / 0.12);
+  transform-origin: 0 50%;
+}
+.tt-heat-bar i.is-on { background: var(--glow); }
+
 @media (prefers-reduced-motion: reduce) {
-  .tt-flame,
-  .tt-glow {
-    animation: none;
-  }
+  .tt-plate-spin,
+  .tt-glow { animation: none; }
 }
 </style>
