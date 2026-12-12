@@ -14,10 +14,11 @@ export const useMenuOpen = () => useState('menu-open', () => false);
 
 /** Nuxt plugin'idagi GSAP/Lenis; faqat brauzerda (onMounted ichida) chaqiring. */
 export function useMotion() {
-  const { $gsap, $ScrollTrigger, $lenis, $reducedMotion } = useNuxtApp();
+  const { $gsap, $ScrollTrigger, $Flip, $lenis, $reducedMotion } = useNuxtApp();
   return {
     gsap: $gsap as typeof import('gsap').gsap,
     ScrollTrigger: $ScrollTrigger as typeof import('gsap/ScrollTrigger').ScrollTrigger,
+    Flip: $Flip as typeof import('gsap/Flip').Flip,
     lenis: $lenis as import('lenis').default,
     reduced: $reducedMotion as boolean,
   };

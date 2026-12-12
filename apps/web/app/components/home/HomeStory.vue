@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
       <SplitText tag="h1" :text="t('story.ch1Title')" class="ch1-title display text-[clamp(3rem,6vw,6.6rem)]" />
       <SplitText tag="p" :text="t('story.ch1Text')" class="ch1-text mt-6 font-serif text-xl leading-snug opacity-90 md:mt-8 md:text-2xl" />
       <div class="ch1-cta relative z-30 mt-7 md:mt-9" data-reveal>
-        <RButton :label="t('story.ch1Cta')" to="#menu" variant="cream" />
+        <RButton :label="t('story.ch1Cta')" to="/menu" variant="cream" />
       </div>
     </div>
 
