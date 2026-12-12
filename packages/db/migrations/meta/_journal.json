@@ -15,6 +15,13 @@
       "when": 1796911414474,
       "tag": "0001_profiles_trigger_realtime",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797085115260,
+      "tag": "0002_menu_tags_weight",
+      "breakpoints": true
     }
   ]
 }
