@@ -9,20 +9,15 @@ const root = ref<HTMLElement>();
 const show = ref(true);
 const count = ref(0);
 const word = 'Ratatouille';
-// Hikoyaning birinchi kadrlari (har 6-chisi): sahifa ochilganda vilka darhol tayyor bo'lsin
-const assets = Array.from({ length: 12 }, (_, i) => `/images/home/seq/${String(i * 6).padStart(3, '0')}.webp`);
+// Sahifa ochilganda hikoya darhol tayyor bo'lsin: 3D sahna moduli va shriftlar haqiqatan yuklanadi
+const tasks: (() => Promise<unknown>)[] = [
+  () => import('~/lib/lagmon3d'),
+  () => document.fonts?.ready ?? Promise.resolve(),
+  () => new Promise<void>((resolve) => { const img = new Image(); img.onload = img.onerror = () => resolve(); img.src = '/images/home/plate.webp'; }),
+];
 
 function preload(onEach: () => void) {
-  return Promise.all(
-    assets.map(
-      (src) =>
-        new Promise<void>((resolve) => {
-          const img = new Image();
-          img.onload = img.onerror = () => { onEach(); resolve(); };
-          img.src = src;
-        }),
-    ),
-  );
+  return Promise.all(tasks.map((run) => run().catch(() => {}).then(() => onEach())));
 }
 
 onMounted(async () => {
@@ -46,7 +41,7 @@ onMounted(async () => {
 
   await preload(() => {
     loaded += 1;
-    gsap.to(progress, { v: loaded / assets.length, duration: 0.6, ease: 'power2.out', onUpdate: () => { count.value = Math.round(progress.v * 100); } });
+    gsap.to(progress, { v: loaded / tasks.length, duration: 0.6, ease: 'power2.out', onUpdate: () => { count.value = Math.round(progress.v * 100); } });
   });
   await new Promise((r) => setTimeout(r, Math.max(0, 1500 - enter.time() * 1000)));
   gsap.to(progress, { v: 1, duration: 0.3, onUpdate: () => { count.value = Math.round(progress.v * 100); } });
