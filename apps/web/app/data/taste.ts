@@ -1,6 +1,6 @@
 /**
- * Ta'm murvati: har bir bo'linma menyudagi bitta taomga olib boradi.
- * heat — plita olovining balandligi (0…3), glow — fondagi iliq nur rangi.
+ * Ta'm g'ildiragi: har bir so'z menyudagi bitta taomga olib boradi.
+ * heat — achchiqlik/qizg'inlik darajasi (0…3), glow — fondagi iliq nur rangi.
  */
 export type TasteKey = 'spicy' | 'hearty' | 'doughy' | 'light' | 'veggie';
 export interface Taste {
@@ -17,7 +17,3 @@ export const TASTES: Taste[] = [
   { key: 'hearty', slug: 'osh', glow: '#e08a3c', heat: 2.3 },
   { key: 'spicy', slug: 'lagmon', glow: '#e2482a', heat: 3 },
 ];
-
-/** Plita murvatidagidek: 240° yoyda 5 ta belgi. */
-export const SWEEP = 240;
-export const angleOf = (i: number) => -SWEEP / 2 + (SWEEP / (TASTES.length - 1)) * i;

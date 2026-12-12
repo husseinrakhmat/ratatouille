@@ -151,16 +151,25 @@ function transition(dir: number) {
   const sc = dishes.value[active.value]!.sc;
   const tl = gsap.timeline({ defaults: { ease: 'power3.inOut' } });
 
-  // 1) eski likopcha yoy bo'ylab dumalab chiqadi, matn "o'chiriladi"
+  // 1) eski va yangi likopcha BIR VAQTDA harakatlanadi: yangisi yuqoridan tusha boshlashi bilan
+  //    eskisi pastga sirg'alib ketadi — ikkalasi bir lahza ekranda birga ko'rinadi (crossfade emas, "uzatish").
   if (oldPlate) {
-    tl.to(oldPlate, { xPercent: -95 * dir, yPercent: -55, rotate: -150 * dir, scale: 0.86, duration: 0.7, ease: 'power2.in' }, 0)
-      .set(oldPlate, { autoAlpha: 0 });
+    tl.set(oldPlate, { zIndex: 1 }, 0)
+      .to(oldPlate, { xPercent: -38 * dir, yPercent: 62, rotate: -70 * dir, scale: 0.9, duration: 1.05, ease: 'power3.inOut' }, 0)
+      .to(oldPlate, { autoAlpha: 0, filter: 'blur(6px)', duration: 0.55, ease: 'power1.in' }, 0.45)
+      .set(oldPlate, { zIndex: 0, filter: 'none' });
   }
-  tl.to(q('.ttl-1'), { '--p': 0, duration: 0.42, ease: 'power2.in' }, 0)
-    .to(q('.ttl-2'), { '--p': 0, duration: 0.5, ease: 'power2.in' }, 0.04)
-    .to(q('.rank'), { y: -10, opacity: 0, filter: 'blur(4px)', duration: 0.3, ease: 'power2.in' }, 0)
-    .to(q('.swap-out'), { y: -8, opacity: 0, filter: 'blur(6px)', stagger: 0.03, duration: 0.3, ease: 'power2.in' }, 0)
-    .to(q('.rate-num'), { yPercent: -110, duration: 0.35, ease: 'power2.in' }, 0)
+  if (newPlate) {
+    tl.set(newPlate, { zIndex: 2 }, 0)
+      .fromTo(newPlate, { autoAlpha: 0, xPercent: 34 * dir, yPercent: -70, rotate: 80 * dir, scale: 0.9, filter: 'blur(6px)' }, { autoAlpha: 1, filter: 'blur(0px)', duration: 0.5, ease: 'power1.out' }, 0.04)
+      .to(newPlate, { xPercent: 0, yPercent: 0, rotate: 0, scale: 1, duration: 1.15, ease: 'power3.inOut', clearProps: 'filter' }, 0.04)
+      .fromTo(q('.plate-shadow'), { opacity: 0.35, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.9, ease: 'power3.out' }, 0.45);
+  }
+  tl.to(q('.ttl-1'), { '--p': 0, duration: 0.32, ease: 'power2.in' }, 0)
+    .to(q('.ttl-2'), { '--p': 0, duration: 0.36, ease: 'power2.in' }, 0.03)
+    .to(q('.rank'), { y: -10, opacity: 0, filter: 'blur(4px)', duration: 0.26, ease: 'power2.in' }, 0)
+    .to(q('.swap-out'), { y: -8, opacity: 0, filter: 'blur(6px)', stagger: 0.02, duration: 0.26, ease: 'power2.in' }, 0)
+    .to(q('.rate-num'), { yPercent: -110, duration: 0.3, ease: 'power2.in' }, 0)
     // fon halqasi buriladi va rangi o'zgaradi, chiroq tebranadi
     .to(q('.halo'), { rotate: `+=${80 * dir}`, duration: 1.3, ease: 'power3.inOut' }, 0)
     .to(q('.halo circle'), { stroke: sc.ring, duration: 1.1 }, 0.1)
@@ -170,13 +179,8 @@ function transition(dir: number) {
     }, 0)
     .add(() => {
       shown.value = active.value;
-    }, 0.5);
+    }, 0.34);
 
-  // 2) yangi likopcha yuqori-o'ngdan yoy bo'ylab dumalab keladi va joyiga cho'kadi
-  if (newPlate) {
-    tl.fromTo(newPlate, { autoAlpha: 1, xPercent: 120 * dir, yPercent: -75, rotate: 210 * dir, scale: 0.82 }, { xPercent: 0, yPercent: 0, rotate: 0, scale: 1, duration: 1.25, ease: 'expo.out' }, 0.38)
-      .fromTo(q('.plate-shadow'), { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 1, ease: 'expo.out' }, 0.6);
-  }
   // 3) yangi matn: 1-qator o'ngdan chapga, 2-qator chapdan o'ngga "yoziladi"
   tl.add(() => {
     nextTick(() => {
@@ -191,7 +195,7 @@ function transition(dir: number) {
       countUp(q1('.rate-val'), dishes.value[shown.value]!.sc.rating, 1);
       moveTabLine(true);
     });
-  }, 0.52);
+  }, 0.36);
   tl.add(() => {
     busy = false;
     restartTimer();
@@ -200,7 +204,7 @@ function transition(dir: number) {
       queued = null;
       go(qd);
     }
-  }, 1.25);
+  }, 0.95);
 }
 
 function countUp(el: HTMLElement | null, to: number, decimals = 0) {
@@ -426,6 +430,11 @@ onMounted(() => {
         ringX(nx * -18); ringY(ny * -12);
       };
     }
+    // Yumshoq "o'tirish": scroll to'xtaganda sahna ekranga yaqin turgan bo'lsa, u ekranga to'liq moslanadi
+    // (faqat kompyuterda; foydalanuvchi o'zi aylantirayotganda hech narsa qilinmaydi).
+    if (!reduced && motion?.lenis && window.matchMedia('(min-width: 768px) and (pointer: fine)').matches) {
+      motion!.lenis.on('scroll', settleSoon);
+    }
     // juda sekin "nafas olish": likopcha o'z o'qi atrofida aylanadi
     if (!reduced) gsap.to('.plate-spin', { rotate: 360, duration: 90, ease: 'none', repeat: -1 });
   }, root.value);
@@ -433,6 +442,26 @@ onMounted(() => {
   document.addEventListener('visibilitychange', syncTimer);
   window.addEventListener('resize', onResize);
 });
+
+let settleT: ReturnType<typeof setTimeout> | undefined;
+let settling = false;
+const SETTLE_TOP = 76; // header kapsulasi ostidan joy
+function settleSoon() {
+  if (settling) return;
+  clearTimeout(settleT);
+  settleT = setTimeout(() => {
+    const st = q1('.stage');
+    const lenis = motion?.lenis;
+    if (!st || !lenis) return;
+    const top = st.getBoundingClientRect().top;
+    const delta = top - SETTLE_TOP;
+    // allaqachon joyida yoki juda uzoqda bo'lsa — tegmaymiz
+    if (Math.abs(delta) < 6 || Math.abs(delta) > window.innerHeight * 0.22) return;
+    settling = true;
+    lenis.scrollTo(st, { offset: -SETTLE_TOP, duration: 0.9, easing: (t: number) => 1 - Math.pow(1 - t, 4), onComplete: () => { settling = false; } });
+    setTimeout(() => { settling = false; }, 1100);
+  }, 140);
+}
 
 function onResize() {
   moveThumbPill(true);
@@ -443,6 +472,8 @@ watch(() => dishes.value.length, () => nextTick(() => moveThumbPill(true)));
 
 onBeforeUnmount(() => {
   timer?.kill();
+  clearTimeout(settleT);
+  motion?.lenis?.off('scroll', settleSoon);
   ctx?.revert();
   document.removeEventListener('visibilitychange', syncTimer);
   window.removeEventListener('resize', onResize);
@@ -474,7 +505,7 @@ const nutrition = computed(() => {
 
     <div
       v-else
-      class="stage relative mx-3 mb-3 overflow-hidden rounded-[2rem] sm:mx-6 md:mx-[3vw] md:rounded-[2.5rem]"
+      class="stage relative mx-3 mb-3 overflow-hidden rounded-[2rem] sm:mx-6 md:mx-[3vw] md:flex md:h-[calc(100svh-6.25rem)] md:max-h-[62rem] md:min-h-[38rem] md:flex-col md:rounded-[2.5rem]"
       tabindex="0"
       role="region"
       :aria-roledescription="'carousel'"
@@ -509,7 +540,7 @@ const nutrition = computed(() => {
         <span class="lamp-glow" />
       </div>
 
-      <div class="relative z-10 grid gap-y-8 px-5 pt-10 pb-6 sm:px-10 md:min-h-[46rem] md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_20.5rem] md:gap-x-8 md:px-[4vw] md:pt-16 lg:gap-x-12" @pointerdown="onDown" @pointerup="onUp">
+      <div class="relative z-10 grid gap-y-8 px-5 pt-10 pb-6 sm:px-10 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_20.5rem] md:gap-x-8 md:px-[4vw] md:py-[clamp(1rem,3svh,2.5rem)] lg:gap-x-12" @pointerdown="onDown" @pointerup="onUp">
         <!-- Hisoblagich -->
         <div class="counter absolute top-1/2 left-3 hidden -translate-y-1/2 flex-col items-center gap-3 text-[0.65rem] font-semibold tracking-[0.2em] md:flex" data-reveal>
           <span class="tabular-nums">{{ String(active + 1).padStart(2, '0') }}</span>
@@ -518,7 +549,7 @@ const nutrition = computed(() => {
         </div>
 
         <!-- Likopcha -->
-        <div class="plate-area relative mx-auto aspect-square w-[min(78vw,26rem)] [perspective:1100px] md:mx-0 md:w-full md:max-w-[30rem] md:self-center">
+        <div class="plate-area relative mx-auto aspect-square w-[min(78vw,26rem)] [perspective:1100px] md:mx-0 md:w-full md:max-w-[min(30rem,52svh)] md:self-center">
           <span class="plate-shadow absolute inset-[6%] rounded-full" />
           <div class="plate-tilt absolute inset-0 [transform-style:preserve-3d]">
             <div
@@ -664,7 +695,7 @@ const nutrition = computed(() => {
       </div>
 
       <!-- Taomlar karuseli -->
-      <div class="relative z-10 flex items-center gap-2 px-3 pb-6 sm:px-8 md:px-[4vw] md:pb-10">
+      <div class="relative z-10 flex items-center gap-2 px-3 pb-6 sm:px-8 md:shrink-0 md:px-[4vw] md:pb-[clamp(0.75rem,2.5svh,2rem)]">
         <button type="button" class="nav-arrow" :aria-label="t('highlights.prev')" data-cursor="link" data-reveal @click="go(active - 1, -1)"><UIcon name="i-lucide-chevron-left" class="size-4" /></button>
         <div ref="thumbsEl" class="no-scrollbar relative flex flex-1 gap-1 overflow-x-auto scroll-smooth md:justify-center">
           <span class="thumb-pill glass glass-light pointer-events-none absolute top-0 left-0 rounded-[1.35rem]" />
