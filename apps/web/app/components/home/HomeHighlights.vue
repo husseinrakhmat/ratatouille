@@ -151,19 +151,19 @@ function transition(dir: number) {
   const sc = dishes.value[active.value]!.sc;
   const tl = gsap.timeline({ defaults: { ease: 'power3.inOut' } });
 
-  // 1) eski va yangi likopcha BIR VAQTDA harakatlanadi: yangisi yuqoridan tusha boshlashi bilan
-  //    eskisi pastga sirg'alib ketadi — ikkalasi bir lahza ekranda birga ko'rinadi (crossfade emas, "uzatish").
+  // 1) "uzatish": avval eski likopcha joyidan ko'chadi, u yo'lning bir qismini bosib o'tgach yangisi
+  //    yuqoridan tushadi. Ikkalasi bir lahza birga ko'rinadi, lekin yangisi eskisi ketmasdan markazga kirmaydi.
   if (oldPlate) {
     tl.set(oldPlate, { zIndex: 1 }, 0)
-      .to(oldPlate, { xPercent: -38 * dir, yPercent: 62, rotate: -70 * dir, scale: 0.9, duration: 1.05, ease: 'power3.inOut' }, 0)
-      .to(oldPlate, { autoAlpha: 0, filter: 'blur(6px)', duration: 0.55, ease: 'power1.in' }, 0.45)
+      .to(oldPlate, { xPercent: -42 * dir, yPercent: 70, rotate: -70 * dir, scale: 0.88, duration: 1.0, ease: 'power3.inOut' }, 0)
+      .to(oldPlate, { autoAlpha: 0, filter: 'blur(6px)', duration: 0.5, ease: 'power1.in' }, 0.4)
       .set(oldPlate, { zIndex: 0, filter: 'none' });
   }
   if (newPlate) {
     tl.set(newPlate, { zIndex: 2 }, 0)
-      .fromTo(newPlate, { autoAlpha: 0, xPercent: 34 * dir, yPercent: -70, rotate: 80 * dir, scale: 0.9, filter: 'blur(6px)' }, { autoAlpha: 1, filter: 'blur(0px)', duration: 0.5, ease: 'power1.out' }, 0.04)
-      .to(newPlate, { xPercent: 0, yPercent: 0, rotate: 0, scale: 1, duration: 1.15, ease: 'power3.inOut', clearProps: 'filter' }, 0.04)
-      .fromTo(q('.plate-shadow'), { opacity: 0.35, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.9, ease: 'power3.out' }, 0.45);
+      .fromTo(newPlate, { autoAlpha: 0, xPercent: 34 * dir, yPercent: -70, rotate: 80 * dir, scale: 0.9, filter: 'blur(6px)' }, { autoAlpha: 1, filter: 'blur(0px)', duration: 0.5, ease: 'power1.out' }, 0.3)
+      .to(newPlate, { xPercent: 0, yPercent: 0, rotate: 0, scale: 1, duration: 1.1, ease: 'power3.out', clearProps: 'filter' }, 0.3)
+      .fromTo(q('.plate-shadow'), { opacity: 0.35, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.9, ease: 'power3.out' }, 0.6);
   }
   tl.to(q('.ttl-1'), { '--p': 0, duration: 0.32, ease: 'power2.in' }, 0)
     .to(q('.ttl-2'), { '--p': 0, duration: 0.36, ease: 'power2.in' }, 0.03)
@@ -179,7 +179,7 @@ function transition(dir: number) {
     }, 0)
     .add(() => {
       shown.value = active.value;
-    }, 0.34);
+    }, 0.48);
 
   // 3) yangi matn: 1-qator o'ngdan chapga, 2-qator chapdan o'ngga "yoziladi"
   tl.add(() => {
@@ -195,8 +195,9 @@ function transition(dir: number) {
       countUp(q1('.rate-val'), dishes.value[shown.value]!.sc.rating, 1);
       moveTabLine(true);
     });
-  }, 0.36);
-  tl.add(() => {
+  }, 0.5);
+  // keyingi bosish faqat ikkala likopcha joyiga tushgach bajariladi — o'rtada uzilmaydi
+  tl.eventCallback('onComplete', () => {
     busy = false;
     restartTimer();
     if (queued !== null) {
@@ -204,7 +205,7 @@ function transition(dir: number) {
       queued = null;
       go(qd);
     }
-  }, 0.95);
+  });
 }
 
 function countUp(el: HTMLElement | null, to: number, decimals = 0) {

@@ -204,20 +204,21 @@ function build() {
     tl.to(q('.ch1'), { y: () => -window.innerHeight * 0.16, opacity: 0, duration: 1.4, ease: 'power2.in' }, 0)
       .to(q('.scroll-hint'), { opacity: 0, y: 20, duration: 0.5 }, 0)
       .to(q('.glow'), { opacity: 0, scale: 1.4, duration: 1.6 }, 0.2)
-      .fromTo(q('.cream, .seq-canvas'), { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 2.2, ease: 'power3.inOut' }, 0.35)
+      .fromTo(q('.cream, .seq-canvas'), { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.7, ease: 'power3.inOut' }, 0.3)
       // parda vilkadan o'tgach, fonsiz nusxa videoning o'zi bilan almashadi
-      .to(q('.seq-cut'), { autoAlpha: 0, duration: 0.25, ease: 'none' }, 2.3)
-      .fromTo(q('.ch2 .split-char'), { yPercent: 115, rotateX: -75, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.035, duration: 1.1, ease: 'expo.out', immediateRender: true }, 2.05);
-    // video parda vilkani to'liq yopgach boshlanadi — fonsiz nusxa bilan ustma-ust tushmaydi
-    tl.to(play, { p: 1, duration: 2, ease: 'none', onUpdate: () => requestDraw() }, 2.45)
-      .to(play, { shift: () => (window.innerWidth >= window.innerHeight ? -0.13 : 0), duration: 1.8, ease: 'power2.inOut', onUpdate: () => requestDraw(true) }, 2.6);
+      .to(q('.seq-cut'), { autoAlpha: 0, duration: 0.15, ease: 'none' }, 1.6)
+      .fromTo(q('.ch2 .split-char'), { yPercent: 115, rotateX: -75, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.035, duration: 1.1, ease: 'expo.out', immediateRender: true }, 1.9);
+    // ugra parda ko'tarilayotgandayoq sirpana boshlaydi: pastki uchi parda ostida qimirlaydi,
+    // vilka esa hali joyida — chegara ko'rinmaydi. Parda headerga yetganda tushish allaqachon boshlangan.
+    tl.to(play, { p: 1, duration: 2.9, ease: 'none', onUpdate: () => requestDraw() }, 1.0)
+      .to(play, { shift: () => (window.innerWidth >= window.innerHeight ? -0.13 : 0), duration: 1.8, ease: 'power2.inOut', onUpdate: () => requestDraw(true) }, 2.2);
 
     // ── 02: ingredientlar baleti — yorliq chiziqlari chiziladi, matn ko'tariladi
     if (!c.conditions?.mobile) {
       gsap.utils.toArray<HTMLElement>(q('.tag')).forEach((tag, i) => {
-        tl.fromTo(tag.querySelector('.tag-path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: 'power2.inOut', immediateRender: true }, 4.3 + i * 0.1)
-          .fromTo(tag.querySelector('.tag-dot'), { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(3)', immediateRender: true }, 4.25 + i * 0.1)
-          .fromTo(tag.querySelector('.tag-text'), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.8, ease: 'expo.out', immediateRender: true }, 4.55 + i * 0.1);
+        tl.fromTo(tag.querySelector('.tag-path'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: 'power2.inOut', immediateRender: true }, 4.05 + i * 0.1)
+          .fromTo(tag.querySelector('.tag-dot'), { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(3)', immediateRender: true }, 4.0 + i * 0.1)
+          .fromTo(tag.querySelector('.tag-text'), { yPercent: 110, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.8, ease: 'expo.out', immediateRender: true }, 4.3 + i * 0.1);
       });
     }
     // ── 02 → 03: yorliqlar ketadi, spiral aylanib likopchaga o'raladi
@@ -225,9 +226,9 @@ function build() {
       .to(q('.ch2 .split-char'), { yPercent: -115, opacity: 0, stagger: 0.012, duration: 0.7, ease: 'power3.in' }, 5.6);
     tl.to(play, { p: 2, duration: 2.9, ease: 'none', onUpdate: () => requestDraw() }, 5.7)
       .to(play, { shift: 0, duration: 2.2, ease: 'power2.inOut', onUpdate: () => requestDraw(true) }, 5.9);
-    tl.fromTo(q('.ch3-meta'), { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.12, duration: 1, ease: 'expo.out', immediateRender: true }, 7.0)
-      .fromTo(q('.ch3-title .split-char'), { yPercent: 115, rotateX: -80, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.022, duration: 1.2, ease: 'expo.out', immediateRender: true }, 7.2)
-      .fromTo(q('.ch3-cta'), { opacity: 0, y: 30, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 1.2, ease: 'back.out(1.6)', immediateRender: true }, 8.4)
+    tl.fromTo(q('.ch3-meta'), { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.12, duration: 1, ease: 'expo.out', immediateRender: true }, 7.85)
+      .fromTo(q('.ch3-title .split-char'), { yPercent: 115, rotateX: -80, opacity: 0 }, { yPercent: 0, rotateX: 0, opacity: 1, stagger: 0.022, duration: 1.2, ease: 'expo.out', immediateRender: true }, 8.0)
+      .fromTo(q('.ch3-cta'), { opacity: 0, y: 30, scale: 0.7 }, { opacity: 1, y: 0, scale: 1, duration: 1.2, ease: 'back.out(1.6)', immediateRender: true }, 9.0)
       .to({}, { duration: 0.8 });
 
     const titles = ['', t('story.ch2Header'), t('story.ch3Eyebrow')];
