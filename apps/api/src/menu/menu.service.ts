@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import { schema, type Db } from '@ratatouille/db';
-import type { MenuCategory } from '@ratatouille/shared';
+import type { MenuCategory, MenuTag } from '@ratatouille/shared';
+
+const MENU_TAGS = new Set<string>(['spicy', 'vegetarian', 'new', 'popular']);
 import { InjectDb, requireDb } from '../database/database.module.js';
 
 const { menuCategories, menuItems } = schema;
@@ -32,6 +34,8 @@ export class MenuService {
           description: i.description,
           price: i.price,
           imageUrl: i.imageUrl,
+          tags: i.tags.filter((t): t is MenuTag => MENU_TAGS.has(t)),
+          weight: i.weight,
           isAvailable: i.isAvailable,
         })),
     }));

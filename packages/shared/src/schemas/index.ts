@@ -15,6 +15,9 @@ export const localizedText = z.object({
 // Telefon: +998 XX XXX XX XX
 export const uzPhone = z.string().regex(/^\+998\d{9}$/, 'Telefon +998XXXXXXXXX ko\'rinishida bo\'lsin');
 
+export const menuTag = z.enum(['spicy', 'vegetarian', 'new', 'popular']);
+export type MenuTag = z.infer<typeof menuTag>;
+
 export const menuItem = z.object({
   id: z.uuid(),
   categoryId: z.uuid(),
@@ -23,6 +26,8 @@ export const menuItem = z.object({
   description: localizedText.nullable(),
   price: z.number().int().nonnegative(), // so'mda, butun son
   imageUrl: z.url().nullable(),
+  tags: z.array(menuTag),
+  weight: z.number().int().positive().nullable(),
   isAvailable: z.boolean(),
 });
 export type MenuItem = z.infer<typeof menuItem>;
