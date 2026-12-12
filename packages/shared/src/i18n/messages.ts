@@ -44,7 +44,6 @@ const uz = {
     where: 'Manzil',
     whereValue: 'Toshkent',
     soon: 'Onlayn band qilish tez orada',
-    marquee: "Qo'lda cho'zilgan · Tandirdan yangi · Sevgi bilan pishirilgan",
   },
   blog: { eyebrow: "Ratatouille blogi", heroTitle: "Ta'mini tatib ko'ring.\nBizga qo'shiling.", heroLead: "Hayot cheksiz mazali.", heroText: "Oshpazlarimiz retseptlari, oshxona sirlari va restoran yangiliklari — hammasi bir joyda. Choy damlang, o'qishni boshlaymiz.", explore: "Maqolalarni o'qish", storiesTitle: "Oshxonadan hikoyalar", storiesSub: "Qozon yonidan to'g'ridan-to'g'ri", all: "Hammasi", recipes: "Retseptlar", secrets: "Oshxona sirlari", news: "Yangiliklar", read: "O'qish", minutes: "{n} daqiqa o'qish", close: "Yopish", toMenu: "Menyudagi taomni ko'rish", chefsTitle: "Oshpazlar so'zi", chefsSub: "Har bir taom ortida bir inson bor", newsTitle: "Yangi retseptlar pochtangizga", newsSub: "Har hafta bitta retsept va oshxonadan bitta sir. Ortiqcha xat yo'q.", email: "Email manzilingiz", subscribe: "Obuna bo'lish", invalid: "Email manzilini tekshiring", thanks: "Rahmat! Obuna tez orada ishga tushadi.", seoDesc: "Ratatouille oshpazlarining retseptlari, oshxona sirlari va yangiliklar." },
   taste: {
@@ -137,21 +136,6 @@ const uz = {
     added: "Qo'shildi",
     all: "Butun menyu",
   },
-  sketch: {
-    eyebrow: "Dasturxon qanday tug'iladi",
-    title: "Avval chiziq.\nKeyin dasturxon.",
-    lead: "Har bir dasturxon oshpaz daftaridagi qoralamadan boshlanadi. Chiziqni suring — qog'ozdagi reja haqiqiy stolga aylanadi.",
-    drag: "Suring",
-    handle: "Eskiz va surat orasidagi chiziq",
-    sketchLabel: "Eskiz",
-    photoLabel: "Dasturxon",
-    nOsh: "osh — markazda",
-    nNon: "non sindirib qo'yiladi",
-    nManti: "manti, bug'da",
-    nLagmon: "lag'mon",
-    nChoy: "avval choy",
-    nAnor: "anor — bezak",
-  },
   tandir: {
     eyebrow: "Har tong · tandir yonidan",
     word: "Tandir",
@@ -165,13 +149,7 @@ const uz = {
     s3: "yangi xamir",
     hint: "Sichqonchani suring — surat jonlanadi",
   },
-  spiral: {
-    eyebrow: "Oshxonadan lavhalar",
-    title: "Har bir taom —\nbir hikoya",
-    lead: "Pastga aylantiring: oshxonamizdagi bir kun ko'z oldingizdan aylanib o'tadi.",
-    cta: "Blogni o'qish",
-  },
-  footer: { rights: 'Barcha huquqlar himoyalangan' },
+  footer: { rights: 'Barcha huquqlar himoyalangan', open: 'Hozir ochiq · {t} gacha', closed: 'Hozir yopiq · {t} da ochamiz', explore: 'Sahifalar', visit: 'Tashrif', local: 'Toshkentda hozir', top: 'Yuqoriga', made: "Toshkentda, qozon yonida yaratildi" },
 } as const;
 
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };
@@ -216,11 +194,10 @@ const uzCyrl: Messages = {
     where: 'Манзил',
     whereValue: 'Тошкент',
     soon: 'Онлайн банд қилиш тез орада',
-    marquee: 'Қўлда чўзилган · Тандирдан янги · Севги билан пиширилган',
   },
   blog: { eyebrow: "Ratatouille блоги", heroTitle: "Таъмини татиб кўринг.\nБизга қўшилинг.", heroLead: "Ҳаёт чексиз мазали.", heroText: "Ошпазларимиз рецептлари, ошхона сирлари ва ресторан янгиликлари — ҳаммаси бир жойда. Чой дамланг, ўқишни бошлаймиз.", explore: "Мақолаларни ўқиш", storiesTitle: "Ошхонадан ҳикоялар", storiesSub: "Қозон ёнидан тўғридан-тўғри", all: "Ҳаммаси", recipes: "Рецептлар", secrets: "Ошхона сирлари", news: "Янгиликлар", read: "Ўқиш", minutes: "{n} дақиқа ўқиш", close: "Ёпиш", toMenu: "Менюдаги таомни кўриш", chefsTitle: "Ошпазлар сўзи", chefsSub: "Ҳар бир таом ортида бир инсон бор", newsTitle: "Янги рецептлар почтангизга", newsSub: "Ҳар ҳафта битта рецепт ва ошхонадан битта сир. Ортиқча хат йўқ.", email: "Email манзилингиз", subscribe: "Обуна бўлиш", invalid: "Email манзилини текширинг", thanks: "Раҳмат! Обуна тез орада ишга тушади.", seoDesc: "Ratatouille ошпазларининг рецептлари, ошхона сирлари ва янгиликлар." },
-  ...cyrillicTree({ taste: uz.taste, dastur: uz.dastur, tables: uz.tables, accordion: uz.accordion, sketch: uz.sketch, tandir: uz.tandir, spiral: uz.spiral }),
-  footer: { rights: 'Барча ҳуқуқлар ҳимояланган' },
+  ...cyrillicTree({ taste: uz.taste, dastur: uz.dastur, tables: uz.tables, accordion: uz.accordion, tandir: uz.tandir }),
+  footer: { rights: 'Барча ҳуқуқлар ҳимояланган', open: 'Ҳозир очиқ · {t} гача', closed: 'Ҳозир ёпиқ · {t} да очамиз', explore: 'Саҳифалар', visit: 'Ташриф', local: 'Тошкентда ҳозир', top: 'Юқорига', made: 'Тошкентда, қозон ёнида яратилди' },
 };
 
 const ru: Messages = {
@@ -262,7 +239,6 @@ const ru: Messages = {
     where: 'Адрес',
     whereValue: 'Ташкент',
     soon: 'Онлайн-бронь скоро',
-    marquee: 'Вытянуто вручную · Прямо из тандыра · Приготовлено с любовью',
   },
   blog: { eyebrow: "Блог Ratatouille", heroTitle: "Попробуйте на вкус.\nПрисоединяйтесь.", heroLead: "Жизнь бесконечно вкусна.", heroText: "Рецепты наших поваров, секреты кухни и новости ресторана — всё в одном месте. Заварите чай, начинаем читать.", explore: "Читать статьи", storiesTitle: "Истории с кухни", storiesSub: "Прямо от казана", all: "Все", recipes: "Рецепты", secrets: "Секреты кухни", news: "Новости", read: "Читать", minutes: "{n} мин чтения", close: "Закрыть", toMenu: "Посмотреть блюдо в меню", chefsTitle: "Слово поварам", chefsSub: "За каждым блюдом стоит человек", newsTitle: "Новые рецепты на почту", newsSub: "Раз в неделю — один рецепт и один секрет кухни. Без лишних писем.", email: "Ваш email", subscribe: "Подписаться", invalid: "Проверьте email", thanks: "Спасибо! Подписка скоро заработает.", seoDesc: "Рецепты поваров Ratatouille, секреты кухни и новости." },
   taste: {
@@ -355,21 +331,6 @@ const ru: Messages = {
     added: "Добавлено",
     all: "Всё меню",
   },
-  sketch: {
-    eyebrow: "Как рождается дастархан",
-    title: "Сначала линия.\nПотом дастархан.",
-    lead: "Каждый дастархан начинается с наброска в блокноте шефа. Потяните линию — план на бумаге станет настоящим столом.",
-    drag: "Тяните",
-    handle: "Линия между наброском и фото",
-    sketchLabel: "Набросок",
-    photoLabel: "Дастархан",
-    nOsh: "плов — в центре",
-    nNon: "лепёшку ломают руками",
-    nManti: "манты, на пару",
-    nLagmon: "лагман",
-    nChoy: "сначала чай",
-    nAnor: "гранат — для красоты",
-  },
   tandir: {
     eyebrow: "Каждое утро · у тандыра",
     word: "Тандыр",
@@ -383,13 +344,7 @@ const ru: Messages = {
     s3: "свежее тесто",
     hint: "Ведите мышью — снимок оживает",
   },
-  spiral: {
-    eyebrow: "Кадры с кухни",
-    title: "Каждое блюдо —\nсвоя история",
-    lead: "Листайте вниз: один день нашей кухни проплывёт перед глазами.",
-    cta: "Читать блог",
-  },
-  footer: { rights: 'Все права защищены' },
+  footer: { rights: 'Все права защищены', open: 'Сейчас открыто · до {t}', closed: 'Сейчас закрыто · откроемся в {t}', explore: 'Страницы', visit: 'Визит', local: 'Сейчас в Ташкенте', top: 'Наверх', made: 'Сделано в Ташкенте, у казана' },
 };
 
 const en: Messages = {
@@ -431,7 +386,6 @@ const en: Messages = {
     where: 'Address',
     whereValue: 'Tashkent',
     soon: 'Online booking coming soon',
-    marquee: 'Hand-pulled · Fresh from the tandoor · Cooked with love',
   },
   blog: { eyebrow: "Ratatouille journal", heroTitle: "Take a taste.\nCome join us.", heroLead: "Life is endlessly delicious.", heroText: "Recipes from our chefs, kitchen secrets and restaurant news — all in one place. Brew some tea and start reading.", explore: "Read the stories", storiesTitle: "Stories from the kitchen", storiesSub: "Straight from the kazan", all: "All", recipes: "Recipes", secrets: "Kitchen secrets", news: "News", read: "Read", minutes: "{n} min read", close: "Close", toMenu: "See the dish on the menu", chefsTitle: "From our chefs", chefsSub: "Behind every dish there is a person", newsTitle: "New recipes in your inbox", newsSub: "One recipe and one kitchen secret a week. Nothing else.", email: "Your email", subscribe: "Subscribe", invalid: "Please check your email", thanks: "Thank you! Subscriptions open soon.", seoDesc: "Recipes, kitchen secrets and news from the chefs of Ratatouille." },
   taste: {
@@ -524,21 +478,6 @@ const en: Messages = {
     added: "Added",
     all: "Full menu",
   },
-  sketch: {
-    eyebrow: "How a dastarkhan is born",
-    title: "First a line.\nThen a feast.",
-    lead: "Every dastarkhan starts as a sketch in the chef's notebook. Drag the line and the plan on paper becomes a real table.",
-    drag: "Drag",
-    handle: "Divider between the sketch and the photo",
-    sketchLabel: "Sketch",
-    photoLabel: "Dastarkhan",
-    nOsh: "plov — at the heart",
-    nNon: "bread is torn by hand",
-    nManti: "manti, steamed",
-    nLagmon: "lagman",
-    nChoy: "tea comes first",
-    nAnor: "pomegranate, for colour",
-  },
   tandir: {
     eyebrow: "Every morning · by the tandir",
     word: "Tandir",
@@ -552,13 +491,7 @@ const en: Messages = {
     s3: "fresh dough",
     hint: "Move your cursor — the photo comes alive",
   },
-  spiral: {
-    eyebrow: "Scenes from the kitchen",
-    title: "Every dish —\na story",
-    lead: "Keep scrolling: a day in our kitchen turns around you.",
-    cta: "Read the journal",
-  },
-  footer: { rights: 'All rights reserved' },
+  footer: { rights: 'All rights reserved', open: 'Open now · until {t}', closed: 'Closed now · opens at {t}', explore: 'Explore', visit: 'Visit', local: 'Now in Tashkent', top: 'Back to top', made: 'Made in Tashkent, by the kazan' },
 };
 
 export const messages = { uz, 'uz-Cyrl': uzCyrl, ru, en } satisfies Record<string, Messages>;

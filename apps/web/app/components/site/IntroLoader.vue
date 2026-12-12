@@ -9,11 +9,12 @@ const root = ref<HTMLElement>();
 const show = ref(true);
 const count = ref(0);
 const word = 'Ratatouille';
-// Sahifa ochilganda hikoya darhol tayyor bo'lsin: 3D sahna moduli va shriftlar haqiqatan yuklanadi
+// Sahifa ochilganda hikoya darhol tayyor bo'lsin: vilka surati, birinchi video kadrlari va shriftlar haqiqatan yuklanadi
+const img = (src: string) => () => new Promise<void>((resolve) => { const i = new Image(); i.onload = i.onerror = () => resolve(); i.src = src; });
 const tasks: (() => Promise<unknown>)[] = [
-  () => import('~/lib/lagmon3d'),
   () => document.fonts?.ready ?? Promise.resolve(),
-  () => new Promise<void>((resolve) => { const img = new Image(); img.onload = img.onerror = () => resolve(); img.src = '/images/home/plate.webp'; }),
+  img('/images/home/lagmon/cut.webp'),
+  ...Array.from({ length: 16 }, (_, k) => img(`/images/home/lagmon/lo/${String(k).padStart(3, '0')}.webp`)),
 ];
 
 function preload(onEach: () => void) {

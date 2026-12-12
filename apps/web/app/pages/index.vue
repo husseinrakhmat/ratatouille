@@ -34,7 +34,7 @@ onMounted(() => {
       });
     });
     });
-    // spiral bo'limi ekranga mahkamlanadi: undan keyingi triggerlar to'g'ri hisoblansin
+    // mahkamlanadigan bo'limlardan keyingi triggerlar to'g'ri hisoblansin
     ScrollTrigger.sort();
     ScrollTrigger.refresh();
   });
@@ -50,8 +50,6 @@ onBeforeUnmount(() => ctx?.revert());
     <HomeAccordion />
     <HomeTandir />
     <HomeDasturxon />
-    <HomeSketch />
-    <HomeSpiral />
     <HomeTables />
     <HomeVisit />
   </main>
