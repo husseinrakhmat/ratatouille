@@ -90,6 +90,10 @@ export const menuItems = pgTable(
     /** So'mda, butun son (tiyin yo'q). */
     price: integer('price').notNull(),
     imageUrl: text('image_url'),
+    /** spicy | vegetarian | new | popular */
+    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+    /** Porsiya og'irligi, grammda (ichimliklarda — ml). */
+    weight: integer('weight'),
     isAvailable: boolean('is_available').notNull().default(true),
     position: integer('position').notNull().default(0),
     ...timestamps,
