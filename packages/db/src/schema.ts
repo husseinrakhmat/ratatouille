@@ -171,6 +171,10 @@ export const orders = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     /** Mijozga ko'rsatiladigan qisqa raqam: #1042. */
     number: integer('number').generatedAlwaysAsIdentity({ startWith: 1001 }).notNull().unique(),
+    /** Kuzatish havolasidagi tasodifiy kod (R7K2QX). Ketma-ket raqam havolada ishlatilmaydi. */
+    publicCode: text('public_code').notNull().unique(),
+    /** Mijoz tanlagan vaqt; null — iloji boricha tez. */
+    scheduledFor: timestamp('scheduled_for', { withTimezone: true }),
     userId: uuid('user_id').references(() => authUsers.id, { onDelete: 'set null' }),
     tableId: uuid('table_id').references(() => diningTables.id, { onDelete: 'set null' }),
     type: orderType('type').notNull(),

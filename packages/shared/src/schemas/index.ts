@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { LocalizedText } from '../i18n/index.js';
 
 /**
  * API shartnomasi: NestJS shu sxemalar bilan kiruvchi ma'lumotni tekshiradi,
@@ -70,9 +71,70 @@ export const createOrder = z
       .array(z.object({ menuItemId: z.uuid(), quantity: z.number().int().min(1).max(50) }))
       .min(1),
     note: z.string().max(500).optional(),
+    /** Ixtiyoriy: ma'lum vaqtga; bo'lmasa iloji boricha tez. */
+    scheduledFor: z.iso.datetime({ offset: true }).optional(),
   })
   .refine((o) => o.type !== 'delivery' || Boolean(o.address), {
     message: 'Yetkazib berish uchun manzil kerak',
     path: ['address'],
+  })
+  .refine((o) => !o.scheduledFor || new Date(o.scheduledFor).getTime() > Date.now() - 60_000, {
+    message: "Vaqt kelajakda bo'lishi kerak",
+    path: ['scheduledFor'],
   });
 export type CreateOrder = z.infer<typeof createOrder>;
+
+/** Savat narxini so'rash: server bazadagi narx bilan hisoblaydi. */
+export const quoteOrder = z.object({
+  type: orderType,
+  items: z.array(z.object({ menuItemId: z.uuid(), quantity: z.number().int().min(1).max(50) })).max(60),
+});
+export type QuoteOrder = z.infer<typeof quoteOrder>;
+
+/** Buyurtma qoidalari: sayt ham, server ham shu qiymatlardan foydalanadi. */
+export const ORDER_RULES = {
+  deliveryFee: 15000,
+  /** Yetkazib berish uchun minimal savat summasi. */
+  minDelivery: 60000,
+  /** Ish vaqti (Toshkent): 11:00–23:00. */
+  openHour: 11,
+  closeHour: 23,
+  /** Tayyorlash uchun eng kam vaqt, daqiqada. */
+  leadMin: 40,
+} as const;
+
+export const orderStatus = z.enum(['new', 'accepted', 'cooking', 'ready', 'delivering', 'completed', 'cancelled']);
+export type OrderStatus = z.infer<typeof orderStatus>;
+
+export interface OrderQuoteLine {
+  menuItemId: string;
+  name: LocalizedText;
+  unitPrice: number;
+  quantity: number;
+}
+export interface OrderQuote {
+  lines: OrderQuoteLine[];
+  /** Topilmagan yoki hozir mavjud bo'lmagan taomlar (savatdan olib tashlash kerak). */
+  unavailable: string[];
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  minDelivery: number;
+}
+/** Kuzatish sahifasi uchun ommaviy ko'rinish: telefon yashiriladi. */
+export interface PublicOrder {
+  code: string;
+  number: number;
+  type: OrderType;
+  status: OrderStatus;
+  customerName: string;
+  phoneMasked: string;
+  address: string | null;
+  scheduledFor: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: { menuItemId: string | null; name: LocalizedText; unitPrice: number; quantity: number }[];
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+}
