@@ -2,7 +2,7 @@
 /**
  * Savat paneli — har sahifadan header'dagi savat tugmasi orqali ochiladi.
  * Qatorlar navbat bilan suzib kiradi, olib tashlangan qator yon tomonga sirpanib "yig'iladi",
- * jami summa yangi qiymatga sanab boradi. Onlayn buyurtma hali yo'q — tugma buni ochiq aytadi.
+ * jami summa yangi qiymatga sanab boradi. Rasmiylashtirish tugmasi /checkout sahifasiga olib boradi.
  */
 import type { MenuItem } from '@ratatouille/shared';
 import { formatPrice, pickText, type Locale } from '@ratatouille/shared/i18n';
@@ -99,6 +99,11 @@ function goMenu() {
   if (!route.path.endsWith('/menu')) setTimeout(() => navigateTo(localePath('/menu')), 450);
 }
 
+function goCheckout() {
+  open.value = false;
+  if (!route.path.endsWith('/checkout')) setTimeout(() => navigateTo(localePath('/checkout')), 380);
+}
+
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape' && visible.value) open.value = false;
 }
@@ -161,7 +166,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             <span class="text-xs tracking-[0.2em] text-ink/55 uppercase">{{ t('cart.subtotal') }}</span>
             <span class="font-serif text-3xl text-wine italic tabular-nums">{{ formatPrice(shownTotal, lang) }}</span>
           </div>
-          <button data-c type="button" class="checkout" disabled :aria-describedby="'cart-soon'">
+          <button data-c type="button" class="checkout" :aria-describedby="'cart-soon'" data-cursor="link" @click="goCheckout">
             {{ t('cart.checkout') }}
           </button>
           <p id="cart-soon" data-c class="mt-3 flex items-center justify-center gap-2 text-xs text-ink/55">
@@ -240,9 +245,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.55;
-  cursor: not-allowed;
+  transition: background-color 0.5s, scale 0.5s var(--ease-out-expo), letter-spacing 0.6s var(--ease-out-expo);
 }
+.checkout:hover { background: var(--color-wine); letter-spacing: 0.14em; }
+.checkout:active { scale: 0.97; }
 .soon-dot { width: 0.45rem; height: 0.45rem; border-radius: 9999px; background: var(--color-gold); animation: soon 1.8s ease-in-out infinite; }
 @keyframes soon { 50% { opacity: 0.3; transform: scale(0.7); } }
 .empty-plate { width: 8.5rem; height: 8.5rem; }
