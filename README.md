@@ -1,56 +1,54 @@
-# Ratatouille — restoran platformasi
+# Ratatouille — Restaurant Platform
 
-Bitta restoran uchun: menyu, stol band qilish, onlayn buyurtma (zalda / olib ketish / yetkazish), oshxona ekrani va admin panel. Keyinchalik Telegram bot va mobil ilova.
+A platform for a single restaurant: menu, table reservations, online orders (dine-in, takeaway, delivery), a kitchen display and an admin panel. One API will serve the website, a Telegram bot and a mobile app. Work in progress.
 
-## Stek
+**Stack:** Nuxt 4 (Vue 3) · Nuxt UI · Tailwind CSS 4 · GSAP · NestJS · Swagger · Supabase Postgres · Drizzle ORM · Zod · Vitest · Playwright · pnpm + Turborepo · GitHub Actions · Vercel
 
-| Qism | Texnologiya |
+## Status
+| Stage | State |
 |---|---|
-| Veb-sayt + admin | [Nuxt 4](https://nuxt.com) (Vue 3) + [Nuxt UI](https://ui.nuxt.com) + Tailwind 4 |
-| Backend API | [NestJS 12](https://nestjs.com) + Swagger (`/docs`) |
-| Baza | [Supabase](https://supabase.com) Postgres + [Drizzle ORM](https://orm.drizzle.team) |
-| Validatsiya | Zod — `packages/shared`, API va frontend uchun umumiy |
-| Telegram bot | [grammY](https://grammy.dev) — keyingi bosqich |
-| Mobil | [Flutter](https://flutter.dev) — keyingi bosqich |
-| Monorepo | pnpm workspaces + Turborepo |
-| Test / CI | Vitest, Playwright, GitHub Actions |
-| Hosting | Vercel (`main` ga merge → avtomatik deploy) |
+| 0. Foundation: monorepo, Nuxt, NestJS, database schema, 4 languages, CI | ✅ Done |
+| 1. Customer site: menu, cart, checkout, order status, reservations | 🚧 In progress (landing and blog pages built, first API endpoints in place) |
+| 2–8. Admin panel, kitchen display, staff and customer login, payments, Telegram bot, Flutter app | Planned |
 
-## Tuzilish
+## What already works
+- **API (NestJS):** `GET /menu`, `POST /orders`, `POST /reservations`, `GET /health`, documented with Swagger at `/docs`
+- **Server-side pricing:** order totals are always computed from database prices, never trusted from the client; covered by Vitest unit tests
+- **Shared validation:** Zod schemas in `packages/shared` are used by both the API and the website
+- **Database:** Drizzle schema with profiles, menu categories, menu items, dining tables, reservations, orders and order items; row-level security on every table
+- **4 languages:** Uzbek (Latin), Uzbek (Cyrillic), Russian, English; Cyrillic text is generated automatically from the Latin source, with tests
+- **Graceful start:** with no `DATABASE_URL` the API returns 503 for database routes and the site shows an empty menu, so the project runs right after cloning
+- **CI:** every pull request runs build, lint, typecheck, unit tests and API end-to-end tests
 
+## Project structure
 ```
-apps/web         Nuxt: mijoz sayti, admin, oshxona ekrani
-apps/api         NestJS: barcha biznes logika (veb, bot, mobil shu API'ni ishlatadi)
-packages/db      Drizzle sxema + SQL migratsiyalar
-packages/shared  Zod sxemalar, tiplar, 4 tilli tarjima (uz, uz-Cyrl, ru, en)
+apps/web         Nuxt: customer site, later admin and kitchen display
+apps/api         NestJS: all business logic (web, bot and mobile use this API)
+packages/db      Drizzle schema + SQL migrations
+packages/shared  Zod schemas, types, translations
+docs/            SPEC.md, PLAN.md, design notes
 ```
 
-## Ishga tushirish
-
+## Run locally
 ```bash
-corepack enable                       # pnpm'ni yoqadi (package.json'dagi versiya)
+corepack enable                                  # enables the pnpm version from package.json
 pnpm install
-cp apps/api/.env.example apps/api/.env.local     # DATABASE_URL ni to'ldiring
+cp apps/api/.env.example apps/api/.env.local     # set DATABASE_URL
 cp apps/web/.env.example apps/web/.env.local
-pnpm dev                              # web: http://localhost:3000, API: http://localhost:4000/docs
+pnpm dev                                         # web: http://localhost:3000, API docs: http://localhost:4000/docs
 ```
 
-`DATABASE_URL` bo'sh bo'lsa ham hammasi ishga tushadi: API bazaga muhtoj so'rovlarga 503 qaytaradi, sayt "menyu bo'sh" deydi.
-
-## Baza
-
+Database changes:
 ```bash
-# packages/db/schema.ts ni o'zgartiring, keyin:
-pnpm db:generate                      # migrations/ ga yangi SQL
-pnpm db:migrate                       # bazaga qo'llash (packages/db/.env.local dagi DATABASE_URL)
+pnpm db:generate   # create a new SQL migration from packages/db/src/schema.ts
+pnpm db:migrate    # apply it
 ```
 
-Barcha jadvallarda RLS yoqilgan. API bazaga to'g'ridan-to'g'ri ulanadi; policy'lar faqat ommaviy menyu va oshxona ekranining Realtime obunasi uchun.
+## Workflow
+No direct pushes to `main`. Every change goes issue → `feat/…`, `fix/…` or `chore/…` branch → pull request with green CI → merge → automatic Vercel deploy. Secrets live only in `.env.local` and Vercel environment variables.
 
-## Ish tartibi
+## Screenshots
+<!-- TODO: add a screenshot of the landing page -->
 
-`main` ga to'g'ridan-to'g'ri push qilinmaydi. Har bir ish: issue → `feat/…` / `fix/…` / `chore/…` branch → PR (CI yashil) → merge → branch o'chiriladi → Vercel avtomatik deploy.
-
-Maxfiy kalitlar faqat `.env.local` (kompyuterda) va Vercel → Settings → Environment Variables'da turadi. GitHub'da hech qachon bo'lmaydi.
-
-Reja: [docs/PLAN.md](docs/PLAN.md)
+## What I learned
+Designing an API-first monorepo where one backend serves several clients, sharing validation between frontend and backend, and running a team-style PR + CI workflow on a solo project.
