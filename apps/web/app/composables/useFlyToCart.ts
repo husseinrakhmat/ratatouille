@@ -7,7 +7,7 @@ import { dishImage } from '~/data/showcase';
 export function useFlyToCart() {
   const pulse = useCartPulse();
 
-  return function fly(from: Element | null | undefined, slug: string, delay = 0): Promise<void> {
+  return function fly(from: Element | null | undefined, slug: string, delay = 0, src?: string | null): Promise<void> {
     const { gsap, reduced } = useMotion();
     const target = document.querySelector<HTMLElement>('[data-cart-target]');
     if (reduced || !from || !target) {
@@ -18,7 +18,7 @@ export function useFlyToCart() {
     const b = target.getBoundingClientRect();
     const size = 72;
     const img = document.createElement('img');
-    img.src = dishImage(slug, true);
+    img.src = src === undefined ? dishImage(slug, true) : (src ?? '/images/home/plate.webp');
     img.alt = '';
     Object.assign(img.style, {
       position: 'fixed',

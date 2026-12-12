@@ -139,7 +139,7 @@ function close() {
 
 function toMenu() {
   close();
-  setTimeout(() => useNav().follow('#menu'), 500);
+  setTimeout(() => useNav().follow('/menu'), 500);
 }
 
 const onResize = () => placeLine(true);

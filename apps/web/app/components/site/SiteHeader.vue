@@ -12,6 +12,7 @@ const introDone = useIntroDone();
 const barTone = computed(() => (menuOpen.value ? 'light' : tone.value));
 const { count: cartCount } = useCart();
 const cartPulse = useCartPulse();
+const cartOpen = useCartOpen();
 
 // Savatga taom qo'shilganda: belgi "yutib" oladi, raqam yangisiga aylanadi
 watch(cartPulse, () => {
@@ -24,7 +25,7 @@ watch(cartPulse, () => {
 
 const links = computed(() => [
   { label: t('nav.home'), to: '#top' },
-  { label: t('nav.menu'), to: '#menu' },
+  { label: t('nav.menu'), to: '/menu' },
   { label: t('nav.blog'), to: '/blog' },
   { label: t('nav.reserve'), to: '#tables' },
   { label: t('nav.contact'), to: '#contact' },
@@ -164,6 +165,7 @@ watch(
           data-cursor="link"
           data-cart-target
           data-hitem
+          @click="cartOpen = true"
         >
           <UIcon name="i-lucide-shopping-bag" class="cart-ico size-4" />
           <span class="cart-badge tabular-nums">{{ cartCount }}</span>

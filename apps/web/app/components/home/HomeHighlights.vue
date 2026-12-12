@@ -499,7 +499,7 @@ const nutrition = computed(() => {
         <p class="hl-fade eyebrow mb-5 opacity-70">{{ t('highlights.eyebrow') }}</p>
         <SplitText tag="h2" chars :text="t('highlights.title')" class="hl-title display text-[clamp(2.4rem,6vw,6rem)]" />
       </div>
-      <RButton class="hl-fade" :label="t('highlights.all')" to="#menu" variant="outline-ink" />
+      <RButton class="hl-fade" :label="t('highlights.all')" to="/menu" variant="outline-ink" />
     </div>
 
     <p v-if="!dishes.length" class="px-6 pb-28 font-serif text-xl italic opacity-70 sm:px-[9vw]">{{ t('menu.empty') }}</p>

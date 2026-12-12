@@ -6,5 +6,6 @@
     <SiteHeader />
     <NuxtPage />
     <SiteFooter />
+    <SiteCart />
   </UApp>
 </template>

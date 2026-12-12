@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Flip } from 'gsap/Flip';
 import Lenis from 'lenis';
 
 /**
@@ -7,7 +8,7 @@ import Lenis from 'lenis';
  * Lenis scroll'ni "inertsiya" bilan yumshatadi, ScrollTrigger uning har bir qadamini o'qiydi.
  */
 export default defineNuxtPlugin((nuxtApp) => {
-  gsap.registerPlugin(ScrollTrigger);
+  gsap.registerPlugin(ScrollTrigger, Flip);
   gsap.defaults({ ease: 'expo.out', duration: 1.1 });
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,5 +35,5 @@ export default defineNuxtPlugin((nuxtApp) => {
       if (hash && document.querySelector(hash)) setTimeout(() => lenis.scrollTo(hash, { duration: 1.4 }), 250);
     });
   });
-  return { provide: { lenis, gsap, ScrollTrigger, reducedMotion: reduced } };
+  return { provide: { lenis, gsap, ScrollTrigger, Flip, reducedMotion: reduced } };
 });
