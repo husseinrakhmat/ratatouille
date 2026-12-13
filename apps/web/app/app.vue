@@ -1,11 +1,21 @@
+<script setup lang="ts">
+// Admin panelda sayt "libosi" (kirish pardasi, kursor, header, footer, savat) ko'rsatilmaydi
+const route = useRoute();
+const isAdmin = computed(() => /(^|\/)admin(\/|$)/.test(route.path));
+</script>
+
 <template>
   <UApp>
     <NuxtRouteAnnouncer />
-    <SiteIntroLoader />
-    <SiteCursor />
-    <SiteHeader />
+    <template v-if="!isAdmin">
+      <SiteIntroLoader />
+      <SiteCursor />
+      <SiteHeader />
+    </template>
     <NuxtPage />
-    <SiteFooter />
-    <SiteCart />
+    <template v-if="!isAdmin">
+      <SiteFooter />
+      <SiteCart />
+    </template>
   </UApp>
 </template>

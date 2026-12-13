@@ -138,3 +138,13 @@ export interface PublicOrder {
   deliveryFee: number;
   total: number;
 }
+
+/** Admin bosh sahifasi ko'rsatkichlari (Toshkent kuni bo'yicha). */
+export interface AdminSummary {
+  ordersToday: number;
+  revenueToday: number;
+  activeOrders: number;
+  pendingReservations: number;
+  dishesAvailable: number;
+  recent: { code: string; number: number; type: OrderType; status: OrderStatus; customerName: string; total: number; createdAt: string }[];
+}
