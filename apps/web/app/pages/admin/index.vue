@@ -31,6 +31,12 @@ const STATUS: Record<OrderStatus, { label: string; tone: string }> = {
   cancelled: { label: 'Bekor', tone: 'muted' },
 };
 const TYPE: Record<string, string> = { pickup: 'Olib ketish', delivery: 'Yetkazish', dine_in: 'Zalda' };
+/** "173 000 so'm" → katta raqam va kichik birlik alohida. */
+const money = (v: number) => {
+  const f = formatPrice(v, 'uz');
+  const i = f.lastIndexOf(' ');
+  return { n: f.slice(0, i), u: f.slice(i + 1) };
+};
 const clock = (iso: string) => {
   const t = new Date(new Date(iso).getTime() + 5 * 3_600_000);
   return `${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}`;
@@ -124,7 +130,7 @@ onBeforeUnmount(() => clearInterval(poll));
           <div class="kpi is-dark" @pointermove="tilt" @pointerleave="untilt">
             <span class="kpi-ico"><UIcon name="i-lucide-banknote" class="size-4" /></span>
             <p class="kpi-label">Bugungi tushum</p>
-            <p class="kpi-num tabular-nums">{{ formatPrice(shown.revenueToday, 'uz') }}</p>
+            <p class="kpi-num tabular-nums">{{ money(shown.revenueToday).n }}<span class="kpi-unit">{{ money(shown.revenueToday).u }}</span></p>
             <span class="kpi-line" />
           </div>
           <div class="kpi" @pointermove="tilt" @pointerleave="untilt">
@@ -170,7 +176,7 @@ onBeforeUnmount(() => clearInterval(poll));
 
           <section class="panel">
             <h2 class="font-serif text-[1.8rem] leading-none">Menyu</h2>
-            <p class="mt-5 font-serif text-[3.4rem] leading-none text-wine italic tabular-nums">{{ data.dishesAvailable }}</p>
+            <p class="mt-5 text-[3.2rem] font-light leading-none tracking-[-0.03em] text-wine tabular-nums">{{ data.dishesAvailable }}</p>
             <p class="mt-2 text-sm text-ink/55">ta taom hozir saytda sotuvda.</p>
             <div class="mt-8 rounded-2xl bg-ink/[0.04] p-4 text-sm leading-relaxed text-ink/65">
               <p class="flex items-center gap-2 font-semibold text-ink"><UIcon name="i-lucide-route" class="size-4 text-gold" />Keyingi bosqichlar</p>
@@ -203,7 +209,8 @@ onBeforeUnmount(() => clearInterval(poll));
 .kpi-ico { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 9999px; color: var(--color-wine); background: rgb(106 26 28 / 0.08); }
 .is-dark .kpi-ico { color: var(--color-gold); background: rgb(255 255 255 / 0.1); }
 .kpi-label { margin-top: 1.1rem; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.55; }
-.kpi-num { margin-top: 0.4rem; font-family: var(--font-serif); font-size: 2.6rem; line-height: 1; }
+.kpi-num { margin-top: 0.5rem; font-size: 2.35rem; font-weight: 300; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi-unit { margin-left: 0.4rem; font-size: 0.95rem; font-weight: 400; letter-spacing: 0; opacity: 0.6; }
 .kpi-line { position: absolute; left: 1.4rem; right: 1.4rem; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--color-gold), transparent); transform-origin: 0 50%; }
 
 .panel { padding: 1.7rem 1.7rem 1.5rem; border-radius: 1.75rem; background: rgb(255 255 255 / 0.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.85); }
