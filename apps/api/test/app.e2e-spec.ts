@@ -10,11 +10,17 @@ describe('API (e2e)', () => {
 
   beforeAll(async () => {
     delete process.env.DATABASE_URL;
+    process.env.SUPABASE_URL ??= 'https://example.supabase.co';
     const moduleFixture: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(new StandardSchemaValidationPipe());
     await app.init();
   });
+
+  it('GET /admin/me tokensiz 401 qaytaradi', () => request(app.getHttpServer()).get('/admin/me').expect(401));
+
+  it('GET /admin/summary soxta token bilan 401 qaytaradi', () =>
+    request(app.getHttpServer()).get('/admin/summary').set('Authorization', 'Bearer abc.def.ghi').expect(401));
 
   it('GET /health', () =>
     request(app.getHttpServer()).get('/health').expect(200).expect({ status: 'ok', db: 'not_configured' }));

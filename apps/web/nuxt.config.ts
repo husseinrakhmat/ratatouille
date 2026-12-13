@@ -26,8 +26,21 @@ export default defineNuxtConfig({
 
   // Server tarafida o'qiladi; Vercel'da NUXT_PUBLIC_API_URL bilan almashtiriladi
   runtimeConfig: {
-    public: { apiUrl: 'http://localhost:4000' },
+    public: {
+      apiUrl: 'http://localhost:4000',
+      // Ommaviy qiymatlar (brauzerga baribir yuboriladi); Vercel'da NUXT_PUBLIC_SUPABASE_* bilan beriladi
+      supabaseUrl: '',
+      supabaseKey: '',
+    },
   },
+
+  // Admin panel faqat brauzerda chiziladi: sessiya brauzer xotirasida, server uni bilmaydi
+  routeRules: Object.fromEntries(
+    ['', '/uz-Cyrl', '/ru', '/en'].flatMap((p) => [
+      [`${p}/admin`, { ssr: false, robots: false }],
+      [`${p}/admin/**`, { ssr: false, robots: false }],
+    ]),
+  ),
 
   i18n: {
     strategy: 'prefix_except_default',
