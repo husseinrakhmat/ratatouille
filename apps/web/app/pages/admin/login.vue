@@ -53,7 +53,7 @@ async function outro() {
   await gsap
     .timeline({ defaults: { ease: 'expo.inOut' } })
     .to(q('.card'), { y: -20, opacity: 0, filter: 'blur(10px)', scale: 0.97, duration: 0.7 }, 0)
-    .to(q('.ring'), { scale: 1.5, opacity: 0, stagger: 0.06, duration: 1.1 }, 0.1)
+    .to(q('.halo'), { scale: 1.5, opacity: 0, stagger: 0.06, duration: 1.1 }, 0.1)
     .to(q('.plate'), { scale: 1.25, rotation: '+=40', duration: 1.1 }, 0.1)
     .to(q('.stage'), { opacity: 0, duration: 0.5, ease: 'power2.in' }, 0.8);
 }
@@ -70,8 +70,8 @@ onMounted(async () => {
   const d = reduced ? 0.01 : 1;
   gsap.set(q('.stage'), { opacity: 1 });
   gsap.timeline({ defaults: { ease: 'expo.out' } })
-    .fromTo(q('.ring'), { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, stagger: 0.1, duration: 1.8 * d }, 0)
-    .fromTo(q('.ring circle'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, stagger: 0.1, duration: 2.2 * d, ease: 'power2.inOut' }, 0)
+    .fromTo(q('.halo'), { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, stagger: 0.1, duration: 1.8 * d }, 0)
+    .fromTo(q('.halo circle'), { strokeDashoffset: 1 }, { strokeDashoffset: 0, stagger: 0.1, duration: 2.2 * d, ease: 'power2.inOut' }, 0)
     .fromTo(q('.plate'), { scale: 0.7, rotation: -90, opacity: 0, filter: 'blur(12px)' }, { scale: 1, rotation: 0, opacity: 1, filter: 'blur(0px)', duration: 2 * d, clearProps: 'filter' }, 0.15)
     .fromTo(q('.quote > *'), { y: 18, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.1, duration: 1.2 * d }, 0.7)
     .fromTo(q('.card'), { x: 60, opacity: 0, rotationY: -12, transformPerspective: 1200 }, { x: 0, opacity: 1, rotationY: 0, duration: 1.4 * d, clearProps: 'transform' }, 0.35)
@@ -85,7 +85,7 @@ onMounted(async () => {
   <div ref="root" class="login">
     <div class="stage">
       <div class="art" aria-hidden="true">
-        <svg v-for="(r, i) in [46, 40, 33]" :key="r" class="ring" viewBox="0 0 100 100" :style="{ '--i': i }">
+        <svg v-for="(r, i) in [46, 40, 33]" :key="r" class="halo" viewBox="0 0 100 100" :style="{ '--i': i }">
           <circle cx="50" cy="50" :r="r" pathLength="1" />
         </svg>
         <img class="plate" src="/images/dishes/osh.webp" alt="" draggable="false" />
@@ -138,8 +138,8 @@ onMounted(async () => {
 }
 .stage { position: relative; display: grid; grid-template-columns: 1.15fr 0.85fr; align-items: center; min-height: 100svh; padding: 3rem 6vw; opacity: 0; }
 .art { position: relative; width: min(38rem, 44vw); aspect-ratio: 1; justify-self: center; }
-.ring { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ring circle { fill: none; stroke: rgb(200 155 90 / calc(0.45 - var(--i) * 0.1)); stroke-width: 0.18; stroke-dasharray: 1; }
+.halo { position: absolute; inset: 0; width: 100%; height: 100%; }
+.halo circle { fill: none; stroke: rgb(200 155 90 / calc(0.45 - var(--i) * 0.1)); stroke-width: 0.18; stroke-dasharray: 1; }
 .plate { position: absolute; inset: 17%; width: 66%; height: 66%; object-fit: contain; filter: drop-shadow(0 40px 60px rgb(0 0 0 / 0.65)); }
 .quote { position: absolute; left: 6vw; bottom: 3.5rem; }
 .card {
