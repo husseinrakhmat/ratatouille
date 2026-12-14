@@ -115,7 +115,15 @@ export const diningTables = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     label: text('label').notNull().unique(), // "A1", "Teras-3"
+    /** Zal xaritasidagi raqam (№3). */
+    number: integer('number').unique(),
     seats: integer('seats').notNull(),
+    /** Zona: window | center | sofa | terrace | private. */
+    zone: text('zone').notNull().default('center'),
+    shape: text('shape').notNull().default('round'),
+    /** Xaritadagi joyi — pol kengligi/balandligiga nisbatan foiz. */
+    posX: integer('pos_x').notNull().default(50),
+    posY: integer('pos_y').notNull().default(50),
     isActive: boolean('is_active').notNull().default(true),
     ...timestamps,
   },
@@ -137,6 +145,10 @@ export const reservations = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     userId: uuid('user_id').references(() => authUsers.id, { onDelete: 'set null' }),
     tableId: uuid('table_id').references(() => diningTables.id, { onDelete: 'set null' }),
+    /** Mijoz xaritada tanlagan stol (istak); xodim tasdiqlashda `tableId` ni biriktiradi. */
+    preferredTableId: uuid('preferred_table_id').references(() => diningTables.id, { onDelete: 'set null' }),
+    /** Kuzatish havolasidagi tasodifiy kod. */
+    publicCode: text('public_code').unique(),
     guestName: text('guest_name').notNull(),
     phone: text('phone').notNull(),
     partySize: integer('party_size').notNull(),

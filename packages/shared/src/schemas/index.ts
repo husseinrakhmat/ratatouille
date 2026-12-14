@@ -50,6 +50,8 @@ export const createReservation = z
     partySize: z.number().int().min(1).max(30),
     startsAt: z.iso.datetime({ offset: true }),
     note: z.string().max(500).optional(),
+    /** Zal xaritasida tanlangan stol raqami (istak). */
+    tableNo: z.number().int().min(1).max(999).optional(),
   })
   .refine((r) => new Date(r.startsAt).getTime() > Date.now(), {
     message: "Vaqt kelajakda bo'lishi kerak",
@@ -147,4 +149,101 @@ export interface AdminSummary {
   pendingReservations: number;
   dishesAvailable: number;
   recent: { code: string; number: number; type: OrderType; status: OrderStatus; customerName: string; total: number; createdAt: string }[];
+}
+
+// ── Admin: buyurtmalar ─────────────────────────────────────────────
+/** Holatdan qaysi holatlarga o'tish mumkin (server ham, panel ham shu bilan ishlaydi). */
+export const ORDER_FLOW: Record<OrderStatus, OrderStatus[]> = {
+  new: ['accepted', 'cooking', 'cancelled'],
+  accepted: ['cooking', 'cancelled'],
+  cooking: ['ready', 'cancelled'],
+  ready: ['delivering', 'completed', 'cancelled'],
+  delivering: ['completed', 'cancelled'],
+  completed: [],
+  cancelled: [],
+};
+/** Yetkazib berilmaydigan buyurtma "yo'lda" holatiga o'tmaydi. */
+export function canMoveOrder(type: OrderType, from: OrderStatus, to: OrderStatus): boolean {
+  if (to === 'delivering' && type !== 'delivery') return false;
+  if (from === 'ready' && to === 'completed' && type === 'delivery') return false;
+  return ORDER_FLOW[from].includes(to);
+}
+
+export const updateOrderStatus = z.object({ status: orderStatus });
+export type UpdateOrderStatus = z.infer<typeof updateOrderStatus>;
+
+export interface AdminOrder {
+  id: string;
+  code: string;
+  number: number;
+  type: OrderType;
+  status: OrderStatus;
+  customerName: string;
+  phone: string;
+  address: string | null;
+  note: string | null;
+  scheduledFor: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: { menuItemId: string | null; name: LocalizedText; unitPrice: number; quantity: number }[];
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+}
+
+// ── Admin: band qilishlar ──────────────────────────────────────────
+export const reservationStatus = z.enum(['pending', 'confirmed', 'seated', 'completed', 'cancelled', 'no_show']);
+export type ReservationStatus = z.infer<typeof reservationStatus>;
+
+export const RESERVATION_FLOW: Record<ReservationStatus, ReservationStatus[]> = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['seated', 'cancelled', 'no_show'],
+  seated: ['completed'],
+  completed: [],
+  cancelled: [],
+  no_show: [],
+};
+
+export const updateReservation = z
+  .object({ status: reservationStatus.optional(), tableId: z.uuid().nullable().optional() })
+  .refine((v) => v.status !== undefined || v.tableId !== undefined, { message: "O'zgarish yo'q" });
+export type UpdateReservation = z.infer<typeof updateReservation>;
+
+export interface DiningTable {
+  id: string;
+  label: string;
+  number: number | null;
+  seats: number;
+  zone: string;
+  shape: 'round' | 'rect';
+  posX: number;
+  posY: number;
+  isActive: boolean;
+}
+
+export interface AdminReservation {
+  id: string;
+  code: string | null;
+  guestName: string;
+  phone: string;
+  partySize: number;
+  startsAt: string;
+  durationMin: number;
+  status: ReservationStatus;
+  note: string | null;
+  tableId: string | null;
+  preferredTableId: string | null;
+  createdAt: string;
+}
+
+/** Mijozga ko'rsatiladigan band qilish: telefon yashiriladi. */
+export interface PublicReservation {
+  code: string;
+  guestName: string;
+  phoneMasked: string;
+  partySize: number;
+  startsAt: string;
+  status: ReservationStatus;
+  table: { label: string; zone: string } | null;
+  preferredTable: { label: string; zone: string } | null;
 }
