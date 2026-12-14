@@ -112,7 +112,11 @@ async function confirm(r: AdminReservation) {
     if (el && motion && !motion.reduced) motion.gsap.fromTo(el, { x: 0 }, { keyframes: { x: [0, -8, 7, -5, 3, 0] }, duration: 0.5 });
     return;
   }
-  day.value = dayKey(u.startsAt);
+  if (day.value !== dayKey(u.startsAt)) {
+    day.value = dayKey(u.startsAt);
+    await nextTick();
+    placeDay();
+  }
   await nextTick();
   const block = root.value?.querySelector<HTMLElement>(`.blk[data-id="${u.id}"]`);
   if (motion && !motion.reduced && block) {

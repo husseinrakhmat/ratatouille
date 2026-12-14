@@ -24,16 +24,10 @@ const off = computed(() => r.value?.status === 'cancelled' || r.value?.status ==
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const confirmed = computed(() => ['confirmed', 'seated', 'completed'].includes(r.value?.status ?? ''));
 
-const intl = computed(() => (locale.value === 'en' ? 'en-GB' : locale.value === 'ru' ? 'ru-RU' : 'uz-UZ'));
 const when = computed(() => {
   if (!r.value) return { day: '', date: '', time: '' };
-  const d = new Date(r.value.startsAt);
-  const o = { timeZone: 'Asia/Tashkent' } as const;
-  return {
-    day: d.toLocaleDateString(intl.value, { ...o, weekday: 'long' }),
-    date: d.toLocaleDateString(intl.value, { ...o, day: 'numeric', month: 'long' }),
-    time: d.toLocaleTimeString('ru-RU', { ...o, hour: '2-digit', minute: '2-digit' }),
-  };
+  const l = tashkentDayLabel(r.value.startsAt, locale.value);
+  return { day: l.weekday, date: l.date, time: tashkentClock(r.value.startsAt) };
 });
 
 const root = ref<HTMLElement>();

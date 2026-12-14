@@ -68,3 +68,23 @@ export function tashkentDate(iso: string): string {
   const t = new Date(new Date(iso).getTime() + TZ_MS);
   return `${pad(t.getUTCDate())}.${pad(t.getUTCMonth() + 1)}`;
 }
+
+const UZ_WD = ['yakshanba', 'dushanba', 'seshanba', 'chorshanba', 'payshanba', 'juma', 'shanba'];
+const UZ_MON = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+const CY_WD = ['якшанба', 'душанба', 'сешанба', 'чоршанба', 'пайшанба', 'жума', 'шанба'];
+const CY_MON = ['январ', 'феврал', 'март', 'апрел', 'май', 'июн', 'июл', 'август', 'сентябр', 'октябр', 'ноябр', 'декабр'];
+
+/**
+ * Sana nomlari: brauzerlar o'zbek oy/hafta nomlarini bilmaydi ("M12" chiqaradi),
+ * shuning uchun uz va uz-Cyrl uchun o'zimizniki, ru/en uchun Intl.
+ */
+export function tashkentDayLabel(iso: string, locale: string): { weekday: string; date: string } {
+  const t = new Date(new Date(iso).getTime() + TZ_MS);
+  const wd = t.getUTCDay(), d = t.getUTCDate(), m = t.getUTCMonth();
+  if (locale === 'uz') return { weekday: UZ_WD[wd]!, date: `${d}-${UZ_MON[m]}` };
+  if (locale === 'uz-Cyrl') return { weekday: CY_WD[wd]!, date: `${d}-${CY_MON[m]}` };
+  const tag = locale === 'ru' ? 'ru-RU' : 'en-GB';
+  const o = { timeZone: 'Asia/Tashkent' } as const;
+  const date = new Date(iso);
+  return { weekday: date.toLocaleDateString(tag, { ...o, weekday: 'long' }), date: date.toLocaleDateString(tag, { ...o, day: 'numeric', month: 'long' }) };
+}
