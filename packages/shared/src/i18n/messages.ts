@@ -38,6 +38,13 @@ const uz = {
     items: 'Tarkib', when: 'Vaqt', asap: 'Iloji boricha tez', placed: 'Berilgan', type: 'Turi', contact: 'Aloqa', total: 'Jami',
     notFound: 'Buyurtma topilmadi', notFoundText: 'Havoladagi kodni tekshiring yoki menyudan yangi buyurtma bering.', again: 'Yana buyurtma berish', seoTitle: 'Buyurtma holati',
   },
+  rsv: {
+    eyebrow: 'Band qilish', code: 'Kod', seoTitle: 'Band qilish holati',
+    tPending: "So'rovingiz qabul qilindi", tConfirmed: 'Stolingiz tayyor', tSeated: 'Xush kelibsiz!', tCompleted: 'Tashrifingiz uchun rahmat', tCancelled: 'Band qilish bekor qilindi', tNo_show: 'Band qilish muddati o\'tdi',
+    hPending: "Xodimimiz tez orada tasdiqlaydi — holat shu yerda o'zi yangilanadi.", hConfirmed: 'Sizni kutamiz. Kechiksangiz, iltimos, oldindan xabar bering.', hSeated: 'Yoqimli ishtaha.', hCompleted: 'Yana kutib qolamiz.', hCancelled: "Savollar bo'lsa, restoranga qo'ng'iroq qiling.", hNo_show: "Yangi vaqtga band qilishingiz mumkin.",
+    sPending: "So'rov", sConfirmed: 'Tasdiqlandi', sSeated: 'Stolda', when: 'Kun va vaqt', guests: 'Mehmonlar', table: 'Stol', preferred: 'Istagan stolingiz', assignedSoon: 'Tasdiqlashda biriktiriladi', contact: 'Aloqa',
+    notFound: 'Band qilish topilmadi', notFoundText: 'Havoladagi kodni tekshiring yoki yangi stol band qiling.', again: 'Stol band qilish',
+  },
   story: {
     brandSub: "o'zbek va yevropa oshxonasi",
     section: "Bo'lim",
@@ -142,6 +149,7 @@ const uz = {
     ok: "So'rovingiz qabul qilindi",
     okText: "Xodimimiz tasdiqlash uchun {phone} raqamiga qo'ng'iroq qiladi.",
     again: "Yana band qilish",
+    track: "Holatini kuzatish",
     errName: "Ismingizni yozing",
     errPhone: "Raqamni +998 90 123 45 67 ko'rinishida yozing",
     errTime: "Bu vaqt o'tib ketgan, boshqasini tanlang",
@@ -252,7 +260,7 @@ const uzCyrl: Messages = {
     soon: 'Онлайн банд қилиш тез орада',
   },
   blog: { eyebrow: "Ratatouille блоги", heroTitle: "Таъмини татиб кўринг.\nБизга қўшилинг.", heroLead: "Ҳаёт чексиз мазали.", heroText: "Ошпазларимиз рецептлари, ошхона сирлари ва ресторан янгиликлари — ҳаммаси бир жойда. Чой дамланг, ўқишни бошлаймиз.", explore: "Мақолаларни ўқиш", storiesTitle: "Ошхонадан ҳикоялар", storiesSub: "Қозон ёнидан тўғридан-тўғри", all: "Ҳаммаси", recipes: "Рецептлар", secrets: "Ошхона сирлари", news: "Янгиликлар", read: "Ўқиш", minutes: "{n} дақиқа ўқиш", close: "Ёпиш", toMenu: "Менюдаги таомни кўриш", chefsTitle: "Ошпазлар сўзи", chefsSub: "Ҳар бир таом ортида бир инсон бор", newsTitle: "Янги рецептлар почтангизга", newsSub: "Ҳар ҳафта битта рецепт ва ошхонадан битта сир. Ортиқча хат йўқ.", email: "Email манзилингиз", subscribe: "Обуна бўлиш", invalid: "Email манзилини текширинг", thanks: "Раҳмат! Обуна тез орада ишга тушади.", seoDesc: "Ratatouille ошпазларининг рецептлари, ошхона сирлари ва янгиликлар." },
-  ...cyrillicTree({ taste: uz.taste, dastur: uz.dastur, tables: uz.tables, accordion: uz.accordion, tandir: uz.tandir }),
+  ...cyrillicTree({ taste: uz.taste, dastur: uz.dastur, tables: uz.tables, rsv: uz.rsv, accordion: uz.accordion, tandir: uz.tandir }),
   footer: { rights: 'Барча ҳуқуқлар ҳимояланган', open: 'Ҳозир очиқ · {t} гача', closed: 'Ҳозир ёпиқ · {t} да очамиз', explore: 'Саҳифалар', visit: 'Ташриф', local: 'Тошкентда ҳозир', top: 'Юқорига', made: 'Тошкентда, қозон ёнида яратилди' },
 };
 
@@ -293,6 +301,13 @@ const ru: Messages = {
     sNew: 'Принят', sCooking: 'Готовится', sReady: 'Готов', sDelivering: 'В пути', sDone: 'Выдан',
     items: 'Состав', when: 'Время', asap: 'Как можно скорее', placed: 'Оформлен', type: 'Способ', contact: 'Контакт', total: 'Итого',
     notFound: 'Заказ не найден', notFoundText: 'Проверьте код в ссылке или оформите новый заказ в меню.', again: 'Заказать ещё', seoTitle: 'Статус заказа',
+  },
+  rsv: {
+    eyebrow: 'Бронирование', code: 'Код', seoTitle: 'Статус брони',
+    tPending: 'Запрос получен', tConfirmed: 'Ваш стол готов', tSeated: 'Добро пожаловать!', tCompleted: 'Спасибо за визит', tCancelled: 'Бронь отменена', tNo_show: 'Время брони истекло',
+    hPending: 'Администратор скоро подтвердит — статус обновится здесь сам.', hConfirmed: 'Ждём вас. Если задерживаетесь, пожалуйста, предупредите.', hSeated: 'Приятного аппетита.', hCompleted: 'Будем рады видеть снова.', hCancelled: 'Если есть вопросы, позвоните в ресторан.', hNo_show: 'Можно забронировать на новое время.',
+    sPending: 'Запрос', sConfirmed: 'Подтверждено', sSeated: 'За столом', when: 'День и время', guests: 'Гости', table: 'Стол', preferred: 'Желаемый стол', assignedSoon: 'Назначим при подтверждении', contact: 'Контакт',
+    notFound: 'Бронь не найдена', notFoundText: 'Проверьте код в ссылке или забронируйте стол заново.', again: 'Забронировать стол',
   },
   story: {
     brandSub: 'узбекская и европейская кухня',
@@ -393,6 +408,7 @@ const ru: Messages = {
     ok: 'Заявка принята',
     okText: 'Администратор позвонит на {phone}, чтобы подтвердить.',
     again: 'Забронировать ещё',
+    track: 'Следить за статусом',
     errName: 'Укажите имя',
     errPhone: 'Номер в формате +998 90 123 45 67',
     errTime: 'Это время уже прошло, выберите другое',
@@ -468,6 +484,13 @@ const en: Messages = {
     sNew: 'Received', sCooking: 'Cooking', sReady: 'Ready', sDelivering: 'On the way', sDone: 'Handed over',
     items: 'Items', when: 'Time', asap: 'As soon as possible', placed: 'Placed', type: 'Type', contact: 'Contact', total: 'Total',
     notFound: 'Order not found', notFoundText: 'Check the code in the link or place a new order from the menu.', again: 'Order again', seoTitle: 'Order status',
+  },
+  rsv: {
+    eyebrow: 'Reservation', code: 'Code', seoTitle: 'Reservation status',
+    tPending: 'Request received', tConfirmed: 'Your table is ready', tSeated: 'Welcome!', tCompleted: 'Thank you for visiting', tCancelled: 'Reservation cancelled', tNo_show: 'Reservation expired',
+    hPending: 'Our host will confirm shortly — this page updates by itself.', hConfirmed: "We're expecting you. If you're running late, please let us know.", hSeated: 'Enjoy your meal.', hCompleted: 'We hope to see you again.', hCancelled: 'Questions? Give the restaurant a call.', hNo_show: 'You can book a new time.',
+    sPending: 'Request', sConfirmed: 'Confirmed', sSeated: 'Seated', when: 'Date and time', guests: 'Guests', table: 'Table', preferred: 'Your preferred table', assignedSoon: 'Assigned on confirmation', contact: 'Contact',
+    notFound: 'Reservation not found', notFoundText: 'Check the code in the link or book a table again.', again: 'Book a table',
   },
   story: {
     brandSub: 'uzbek & european kitchen',
@@ -568,6 +591,7 @@ const en: Messages = {
     ok: 'Request received',
     okText: 'Our host will call {phone} to confirm.',
     again: 'Book another',
+    track: 'Track status',
     errName: 'Please enter your name',
     errPhone: 'Use the format +998 90 123 45 67',
     errTime: 'That time has passed — pick another',

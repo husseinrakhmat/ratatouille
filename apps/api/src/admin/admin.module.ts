@@ -1,7 +1,14 @@
 import { Module } from '@nestjs/common';
 import { StaffGuard } from '../auth/auth.guard.js';
+import { ReservationsModule } from '../reservations/reservations.module.js';
+import { AdminOpsController } from './admin-ops.controller.js';
+import { AdminOpsService } from './admin-ops.service.js';
 import { AdminController } from './admin.controller.js';
 import { AdminService } from './admin.service.js';
 
-@Module({ controllers: [AdminController], providers: [AdminService, StaffGuard] })
+@Module({
+  imports: [ReservationsModule],
+  controllers: [AdminController, AdminOpsController],
+  providers: [AdminService, AdminOpsService, StaffGuard],
+})
 export class AdminModule {}

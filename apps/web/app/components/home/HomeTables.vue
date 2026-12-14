@@ -25,7 +25,7 @@ const chosen = ref<FloorTable | null>(null);
 const form = reactive({ name: '', phone: '', note: '' });
 const errors = reactive({ name: '', phone: '', table: '', server: '' });
 const state = ref<'idle' | 'sending' | 'ok'>('idle');
-const sent = ref<{ day: string; time: string; guests: number; table: FloorTable | null; phone: string } | null>(null);
+const sent = ref<{ day: string; time: string; guests: number; table: FloorTable | null; phone: string; code: string | null } | null>(null);
 const notice = ref('');
 const ready = ref(false);
 
@@ -124,12 +124,12 @@ async function submit() {
   const note = [pref, form.note.trim()].filter(Boolean).join('. ').slice(0, 500);
   state.value = 'sending';
   try {
-    await $fetch('/reservations', {
+    const res = await $fetch<{ code?: string }>('/reservations', {
       baseURL: config.apiUrl,
       method: 'POST',
-      body: { guestName: form.name.trim(), phone: `+998${digits}`, partySize: guests.value, startsAt: `${day.value}T${time.value}:00+05:00`, note },
+      body: { guestName: form.name.trim(), phone: `+998${digits}`, partySize: guests.value, startsAt: `${day.value}T${time.value}:00+05:00`, note, tableNo: tb.no },
     });
-    sent.value = { day: day.value, time: time.value, guests: guests.value, table: tb, phone: form.phone };
+    sent.value = { day: day.value, time: time.value, guests: guests.value, table: tb, phone: form.phone, code: res?.code ?? null };
     state.value = 'ok';
     await nextTick();
     printTicket();
@@ -417,7 +417,8 @@ onBeforeUnmount(() => ctx?.revert());
             </dl>
             <p class="tb-ticket-row mt-5 text-sm leading-relaxed text-cream/65">{{ t('tables.okText', { phone: sent.phone }) }}</p>
             <span class="tb-stamp" aria-hidden="true">Ratatouille</span>
-            <div class="tb-ticket-row mt-6">
+            <div class="tb-ticket-row mt-6 flex flex-wrap gap-3">
+              <RButton v-if="sent.code" :label="t('tables.track')" :to="`/reservation/${sent.code}`" variant="cream" />
               <RButton :label="t('tables.again')" variant="outline-cream" icon="i-lucide-rotate-ccw" :arrow="false" @click="again" />
             </div>
           </div>
