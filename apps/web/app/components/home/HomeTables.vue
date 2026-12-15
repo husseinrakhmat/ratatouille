@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Locale } from '@ratatouille/shared/i18n';
 import { formatDay } from '~/data/blog';
-import { FLOOR, SLOTS, chairs, tashkentNow, addDays, formatPhone, type FloorTable } from '~/data/tables';
+import { reservationSlots, toMin } from '@ratatouille/shared';
+import { FLOOR, chairs, tashkentNow, addDays, formatPhone, type FloorTable } from '~/data/tables';
 
 /**
  * Zal xaritasi. Tunda yoritilgan zalni yuqoridan, ozgina qiyalab ko'rasiz.
@@ -13,6 +14,11 @@ import { FLOOR, SLOTS, chairs, tashkentNow, addDays, formatPhone, type FloorTabl
 const { t, locale } = useI18n();
 const lang = computed(() => locale.value as Locale);
 const { public: config } = useRuntimeConfig();
+const settings = useSettings();
+const rsv = computed(() => settings.value.reservations);
+/** Tanlangan kunning bo'sh vaqtlari (ish vaqti va oxirgi stol qoidasi bo'yicha). */
+const SLOTS = computed(() => (day.value ? reservationSlots(settings.value, day.value) : []));
+const dayOpen = (d: string) => reservationSlots(settings.value, d).length > 0;
 
 // ── tanlovlar ──────────────────────────────────────────────────────
 const days = ref<string[]>([]);
@@ -32,17 +38,20 @@ const ready = ref(false);
 const firstSlot = computed(() => {
   if (day.value !== today.value) return 0;
   // hozirdan kamida 30 daqiqa keyin
-  const i = SLOTS.findIndex((s) => {
-    const [h, m] = s.split(':').map(Number);
-    return h! * 60 + m! >= nowMin.value + 30;
-  });
-  return i === -1 ? SLOTS.length : i;
+  const i = SLOTS.value.findIndex((s) => toMin(s) >= nowMin.value + 30);
+  return i === -1 ? SLOTS.value.length : i;
 });
 watch(firstSlot, (f) => {
-  if (slot.value < f) slot.value = Math.min(f, SLOTS.length - 1);
+  if (slot.value < f) slot.value = Math.min(f, Math.max(0, SLOTS.value.length - 1));
 });
-const time = computed(() => SLOTS[slot.value]!);
-const hour = computed(() => 11 + slot.value / 2);
+// Kun almashganda vaqt surgichi mavjud oraliqqa qaytadi (19:00 ga yaqin turadi)
+watch(SLOTS, (list, old) => {
+  const prev = old?.[slot.value] ?? '19:00';
+  const i = list.findIndex((x) => x >= prev);
+  slot.value = Math.max(firstSlot.value, Math.min(i === -1 ? list.length - 1 : i, list.length - 1), 0);
+});
+const time = computed(() => SLOTS.value[slot.value] ?? '');
+const hour = computed(() => (time.value ? toMin(time.value) / 60 : 19));
 // quyosh: tushda kuchli, 19:00 ga kelib so'nadi; chiroqlar 17:30 dan yonadi
 const sun = computed(() => Math.max(0, Math.min(1, (19.5 - hour.value) / 3)));
 const lamps = computed(() => Math.max(0, Math.min(1, (hour.value - 17) / 2)));
@@ -67,7 +76,8 @@ let motion: ReturnType<typeof useMotion> | undefined;
 let ctx: gsap.Context | undefined;
 
 function stepGuests(d: number) {
-  const n = Math.max(1, Math.min(8, guests.value + d));
+  const n = Math.max(1, Math.min(rsv.value.maxParty, guests.value + d));
+  if (d > 0 && n === guests.value) notice.value = t('hours.bigParty', { n: rsv.value.maxParty });
   if (n === guests.value) {
     motion?.gsap.fromTo(root.value!.querySelector('.tb-guests'), { x: -6 }, { x: 0, duration: 0.5, ease: 'elastic.out(1, 0.3)' });
     return;
@@ -115,7 +125,8 @@ async function submit() {
   if (errors.phone) shake('.tb-f-phone');
   if (errors.table) shake('.tb-floor-wrap');
   if (errors.name || errors.phone || errors.table) return;
-  if (slot.value < firstSlot.value) {
+  if (!rsv.value.enabled) return void (errors.server = t('hours.resvOff'));
+  if (!time.value || slot.value < firstSlot.value) {
     errors.server = t('tables.errTime');
     return;
   }
@@ -183,9 +194,10 @@ onMounted(() => {
   const now = tashkentNow();
   today.value = now.date;
   nowMin.value = now.minutes;
-  const start = now.minutes + 30 > 22 * 60 ? 1 : 0;
-  days.value = Array.from({ length: 7 }, (_, i) => addDays(now.date, i + start));
-  day.value = days.value[0]!;
+  const todayLast = reservationSlots(settings.value, now.date).at(-1);
+  const start = !todayLast || now.minutes + 30 > toMin(todayLast) ? 1 : 0;
+  days.value = Array.from({ length: Math.max(1, rsv.value.daysAhead) }, (_, i) => addDays(now.date, i + start));
+  day.value = days.value.find(dayOpen) ?? days.value[0]!;
   const el = root.value!;
   if (!reduced && matchMedia('(pointer: fine)').matches) {
     tiltX = gsap.quickTo('.tb-plane', 'rotationX', { duration: 1.4, ease: 'expo.out' });
@@ -301,6 +313,9 @@ onBeforeUnmount(() => ctx?.revert());
         <!-- boshqaruv va forma -->
         <div class="tb-panel glass min-w-0 rounded-[2rem] p-6 sm:p-7">
           <template v-if="state !== 'ok'">
+            <p v-if="!rsv.enabled" class="tb-off mb-5" role="status">
+              <UIcon name="i-lucide-phone-call" class="size-4 shrink-0 text-gold" /><span>{{ t('hours.resvOff') }}<a v-if="settings.contact.phone" :href="telHref(settings.contact.phone)" class="ml-1 underline underline-offset-2">{{ prettyTel(settings.contact.phone) }}</a></span>
+            </p>
             <!-- kun -->
             <div>
               <p class="tb-label">{{ t('tables.date') }}</p>
@@ -311,13 +326,15 @@ onBeforeUnmount(() => ctx?.revert());
                   type="button"
                   role="radio"
                   class="tb-day"
-                  :class="{ 'is-on': d === day }"
+                  :class="{ 'is-on': d === day, 'is-off': !dayOpen(d) }"
                   :aria-checked="d === day"
+                  :aria-disabled="!dayOpen(d)"
                   data-cursor="link"
-                  @click="day = d"
+                  @click="dayOpen(d) ? (day = d) : shake(`.tb-day[data-d='${d}']`)"
+                  :data-d="d"
                 >
                   <span class="block text-[0.65rem] tracking-[0.12em] uppercase opacity-60">{{ weekday(d) }}</span>
-                  <span class="mt-0.5 block text-sm font-semibold whitespace-nowrap">{{ dayLabel(d) }}</span>
+                  <span class="mt-0.5 block text-sm font-semibold whitespace-nowrap">{{ dayOpen(d) ? dayLabel(d) : t('hours.dayOff') }}</span>
                 </button>
               </div>
             </div>
@@ -341,15 +358,15 @@ onBeforeUnmount(() => ctx?.revert());
                 type="range"
                 class="tb-range mt-4 w-full"
                 :min="0"
-                :max="SLOTS.length - 1"
+                :max="Math.max(1, SLOTS.length - 1)"
                 step="1"
                 :aria-label="t('tables.time')"
                 :aria-valuetext="time"
-                :style="{ '--p': slot / (SLOTS.length - 1), '--min': firstSlot / (SLOTS.length - 1) }"
+                :style="{ '--p': slot / Math.max(1, SLOTS.length - 1), '--min': firstSlot / Math.max(1, SLOTS.length - 1) }"
                 @input="slot = Math.max(slot, firstSlot)"
               />
               <div class="mt-1 flex justify-between text-[0.65rem] text-cream/35 tabular-nums">
-                <span>11:00</span><span>16:30</span><span>22:00</span>
+                <span>{{ SLOTS[0] }}</span><span>{{ SLOTS[Math.floor((SLOTS.length - 1) / 2)] }}</span><span>{{ SLOTS.at(-1) }}</span>
               </div>
             </div>
 
@@ -941,4 +958,7 @@ onBeforeUnmount(() => ctx?.revert());
     animation: none;
   }
 }
+.tb-off { display: flex; gap: 0.6rem; padding: 0.8rem 1rem; border-radius: 1rem; font-size: 0.85rem; line-height: 1.4; background: rgb(200 155 90 / 0.14); }
+.tb-day.is-off { opacity: 0.38; cursor: not-allowed; }
+.tb-day.is-off span:last-child { font-weight: 400; font-style: italic; }
 </style>

@@ -93,18 +93,6 @@ export const quoteOrder = z.object({
 });
 export type QuoteOrder = z.infer<typeof quoteOrder>;
 
-/** Buyurtma qoidalari: sayt ham, server ham shu qiymatlardan foydalanadi. */
-export const ORDER_RULES = {
-  deliveryFee: 15000,
-  /** Yetkazib berish uchun minimal savat summasi. */
-  minDelivery: 60000,
-  /** Ish vaqti (Toshkent): 11:00–23:00. */
-  openHour: 11,
-  closeHour: 23,
-  /** Tayyorlash uchun eng kam vaqt, daqiqada. */
-  leadMin: 40,
-} as const;
-
 export const orderStatus = z.enum(['new', 'accepted', 'cooking', 'ready', 'delivering', 'completed', 'cancelled']);
 export type OrderStatus = z.infer<typeof orderStatus>;
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isOpenAt } from '@ratatouille/shared';
 /**
  * Admin paneli qobig'i: to'q "oshxona" ramkasi ichida suzib turgan krem varaq —
  * iPad'dagi ilova kabi. Chapda shisha yon panel: faol bo'lim ostida oltin tabletka
@@ -16,7 +17,7 @@ const NAV: NavItem[] = [
   { to: '/admin/reservations', icon: 'i-lucide-calendar-check', label: 'Band qilishlar' },
   { to: '/admin/menu', icon: 'i-lucide-utensils', label: 'Menyu', admin: true },
   { to: '/admin/content', icon: 'i-lucide-layout-template', label: 'Sayt kontenti', soon: true, admin: true },
-  { to: '/admin/settings', icon: 'i-lucide-settings-2', label: 'Sozlamalar', soon: true, admin: true },
+  { to: '/admin/settings', icon: 'i-lucide-settings-2', label: 'Sozlamalar', admin: true },
 ];
 const nav = computed(() => NAV.filter((n) => !n.admin || me.value?.role === 'admin'));
 const isActive = (to: string) => {
@@ -27,12 +28,14 @@ const isActive = (to: string) => {
 // Toshkent soati
 const clock = ref('');
 const open = ref(false);
+const settings = useSettings();
+const paused = computed(() => settings.value.ordering.paused);
 function tick() {
   const t = new Date(Date.now() + 5 * 3_600_000);
-  const h = t.getUTCHours();
-  clock.value = `${String(h).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}`;
-  open.value = h >= 11 && h < 23;
+  clock.value = `${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}`;
+  open.value = isOpenAt(settings.value, Date.now());
 }
+watch(settings, tick);
 
 const initials = computed(() => {
   const src = me.value?.fullName || me.value?.email || '?';
@@ -120,6 +123,7 @@ onBeforeUnmount(() => clearInterval(clockTimer));
           <SplitText :key="title" :text="title" tag="h1" chars class="page-title mt-1.5 block font-serif text-[2.6rem] leading-none text-ink [perspective:600px]" />
         </div>
         <div class="flex items-center gap-3">
+          <span v-if="paused" class="chip chip-paused" data-t><span class="dot is-paused" />Buyurtmalar pauzada</span>
           <span class="chip" data-t><span class="dot" :class="open ? 'is-open' : 'is-closed'" />{{ open ? 'Restoran ochiq' : 'Restoran yopiq' }}</span>
           <span class="chip tabular-nums" data-t><UIcon name="i-lucide-clock-3" class="size-3.5 opacity-60" />Toshkent {{ clock }}</span>
           <slot name="actions" />
@@ -197,4 +201,7 @@ onBeforeUnmount(() => clearInterval(clockTimer));
 .dot.is-open::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; border: 1px solid #5aa469; animation: ping 2s var(--ease-out-expo) infinite; }
 .dot.is-closed { background: #a23a22; }
 @keyframes ping { from { opacity: 0.9; scale: 0.5; } to { opacity: 0; scale: 1.7; } }
+.chip-paused { color: #7a4a0c; background: rgb(200 155 90 / 0.25) !important; }
+.dot.is-paused { background: #c8862a; animation: pp 1.6s ease-in-out infinite; }
+@keyframes pp { 50% { opacity: 0.3; } }
 </style>

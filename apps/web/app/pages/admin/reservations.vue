@@ -8,14 +8,17 @@
  *  Mijozning /reservation/KOD sahifasi shu holatni 15 soniyada ko'radi.
  */
 import type { AdminReservation, DiningTable, ReservationStatus } from '@ratatouille/shared';
-import { RESERVATION_FLOW } from '@ratatouille/shared';
+import { RESERVATION_FLOW, toMin } from '@ratatouille/shared';
 
 definePageMeta({ middleware: 'admin' });
 useSeoMeta({ title: 'Band qilishlar — Ratatouille admin', robots: 'noindex' });
 const { api } = useAdmin();
 
-const OPEN = 11 * 60;
-const CLOSE = 23 * 60;
+// Jadval o'qi: haftadagi eng erta ochilish va eng kech yopilish (butun soatga yaxlitlangan)
+const settings = useSettings();
+const openDays = computed(() => settings.value.week.filter((d) => !d.closed));
+const OPEN_M = computed(() => Math.floor(Math.min(...openDays.value.map((d) => toMin(d.open)), 11 * 60) / 60) * 60);
+const CLOSE_M = computed(() => Math.ceil(Math.max(...openDays.value.map((d) => toMin(d.close)), 23 * 60) / 60) * 60);
 const ZONE: Record<string, string> = { window: 'Deraza', center: 'Markaz', sofa: 'Divan', terrace: 'Terassa', private: 'Alohida' };
 const ST: Record<ReservationStatus, string> = { pending: 'Kutilmoqda', confirmed: 'Tasdiqlandi', seated: 'Stolda', completed: 'Yakunlandi', cancelled: 'Bekor qilindi', no_show: 'Kelmadi' };
 const ACTION: Partial<Record<ReservationStatus, { label: string; icon: string }>> = {
@@ -53,7 +56,7 @@ const fitting = (r: AdminReservation) =>
     .filter((t) => t.isActive && t.seats >= r.partySize)
     .sort((a, b) => (a.id === r.preferredTableId ? -1 : b.id === r.preferredTableId ? 1 : a.seats - b.seats || (a.number ?? 0) - (b.number ?? 0)));
 
-const pct = (m: number) => `${(Math.min(Math.max(m, OPEN), CLOSE) - OPEN) / (CLOSE - OPEN) * 100}%`;
+const pct = (m: number) => `${((Math.min(Math.max(m, OPEN_M.value), CLOSE_M.value) - OPEN_M.value) / (CLOSE_M.value - OPEN_M.value)) * 100}%`;
 const blockStyle = (r: AdminReservation) => {
   const s = minuteOfDay(r.startsAt);
   return { left: pct(s), width: `calc(${pct(s + r.durationMin)} - ${pct(s)})` };
@@ -61,7 +64,7 @@ const blockStyle = (r: AdminReservation) => {
 const nowLeft = computed(() => {
   if (day.value !== dayKey(now.value)) return null;
   const m = minuteOfDay(new Date(now.value).toISOString());
-  return m >= OPEN && m <= CLOSE ? pct(m) : null;
+  return m >= OPEN_M.value && m <= CLOSE_M.value ? pct(m) : null;
 });
 
 const root = ref<HTMLElement>();
@@ -219,7 +222,7 @@ onBeforeUnmount(() => {
   removeEventListener('keydown', onKey);
   removeEventListener('resize', onResize);
 });
-const hours = Array.from({ length: (CLOSE - OPEN) / 60 + 1 }, (_, i) => OPEN / 60 + i);
+const hours = computed(() => Array.from({ length: (CLOSE_M.value - OPEN_M.value) / 60 + 1 }, (_, i) => OPEN_M.value / 60 + i));
 </script>
 
 <template>

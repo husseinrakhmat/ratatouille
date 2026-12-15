@@ -236,3 +236,19 @@ export const orderItems = pgTable(
     }),
   ],
 ).enableRLS();
+
+// ── Restoran sozlamalari (bitta yozuv) ───────────────────────────
+export const restaurantSettings = pgTable(
+  'restaurant_settings',
+  {
+    id: integer('id').primaryKey().default(1),
+    /** @ratatouille/shared `restaurantSettings` sxemasi bo'yicha tekshirilgan JSON. */
+    data: jsonb('data').notNull(),
+    updatedBy: uuid('updated_by').references(() => authUsers.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [
+    check('restaurant_settings_single_row', sql`${t.id} = 1`),
+    pgPolicy("restaurant_settings: hamma o'qiydi", { for: 'select', to: [anonRole, authenticatedRole], using: sql`true` }),
+  ],
+).enableRLS();

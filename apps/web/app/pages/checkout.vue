@@ -9,7 +9,7 @@
  *  Yuborilgach — CheckoutFinale: likopchalar chekdan uchib dasturxonga yig'iladi.
  */
 import type { MenuItem, OrderQuote, OrderType } from '@ratatouille/shared';
-import { ORDER_RULES } from '@ratatouille/shared';
+import { canOrderNow, orderSlots } from '@ratatouille/shared';
 import { formatPrice, pickText, type Locale } from '@ratatouille/shared/i18n';
 import type { FinalePlate } from '~/components/checkout/CheckoutFinale.vue';
 
@@ -33,6 +33,9 @@ const byId = computed(() => {
 
 // ── Forma holati ─────────────────────────────────────────────────
 const ready = ref(false);
+const settings = useSettings();
+const ord = computed(() => settings.value.ordering);
+const typeOn = (id: OrderType) => (id === 'pickup' ? ord.value.pickup : id === 'delivery' ? ord.value.delivery : true);
 const type = ref<OrderType>('pickup');
 const name = ref('');
 const phone = ref(''); // faqat 9 ta raqam
@@ -66,8 +69,8 @@ const contactOk = computed(() => !errors.value.name && !errors.value.phone && !e
 
 // ── Vaqt ─────────────────────────────────────────────────────────
 const now = ref(Date.now());
-const slots = computed(() => timeSlots(now.value));
-const isOpen = computed(() => openNow(now.value));
+const slots = computed(() => orderSlots(settings.value, now.value));
+const isOpen = computed(() => canOrderNow(settings.value, now.value));
 const days = computed(() => (['today', 'tomorrow'] as const).filter((d) => slots.value.some((s) => s.day === d)));
 const day = ref<'today' | 'tomorrow'>('today');
 const when = ref<string>('asap');
@@ -90,10 +93,14 @@ const rows = computed(() =>
   }),
 );
 const subtotal = computed(() => rows.value.reduce((n, r) => n + r.price * r.qty, 0));
-const fee = computed(() => (type.value === 'delivery' ? ORDER_RULES.deliveryFee : 0));
+const fee = computed(() => (type.value === 'delivery' ? ord.value.deliveryFee : 0));
 const total = computed(() => subtotal.value + fee.value);
-const short = computed(() => (type.value === 'delivery' ? Math.max(0, ORDER_RULES.minDelivery - subtotal.value) : 0));
-const minPct = computed(() => Math.min(1, subtotal.value / ORDER_RULES.minDelivery));
+const short = computed(() => (type.value === 'delivery' ? Math.max(0, ord.value.minDelivery - subtotal.value) : 0));
+const minPct = computed(() => (ord.value.minDelivery ? Math.min(1, subtotal.value / ord.value.minDelivery) : 1));
+// Sozlamada o'chirilgan usul tanlangan bo'lib qolmasin
+watch(() => [ord.value.pickup, ord.value.delivery], () => {
+  if (!typeOn(type.value)) type.value = (['pickup', 'delivery', 'dine_in'] as const).find(typeOn) ?? 'dine_in';
+}, { immediate: true });
 
 let quoteTimer: ReturnType<typeof setTimeout> | undefined;
 async function fetchQuote() {
@@ -151,6 +158,7 @@ function placeGlide(instant = false) {
 }
 function pickType(id: OrderType, e: MouseEvent) {
   if (type.value === id) return;
+  if (!typeOn(id)) return shake((e.currentTarget as HTMLElement) ?? null);
   type.value = id;
   nextTick(() => placeGlide());
   if (!motion || motion.reduced) return;
@@ -231,6 +239,8 @@ async function submit() {
     }
     return;
   }
+  if (ord.value.paused) return shake(root.value?.querySelector('.co-paused') ?? null);
+  if (!typeOn(type.value)) return shake(root.value?.querySelector('.tcard.is-on') ?? null);
   if (short.value > 0) return shake(root.value?.querySelector('.rc-min') ?? null);
 
   sending.value = true;
@@ -353,6 +363,9 @@ onBeforeUnmount(() => {
         <SplitText :text="t('checkout.title')" tag="h1" chars class="co-title mt-6 block font-serif text-[clamp(3rem,5.6vw,5.8rem)] leading-[0.92] font-medium text-ink [perspective:800px]" data-reveal />
         <p class="co-lead mt-5 max-w-[30rem] text-[1.05rem] leading-relaxed text-ink/65" data-reveal>{{ t('checkout.lead') }}</p>
 
+        <Transition name="paused">
+          <p v-if="ord.paused" class="co-paused mt-8" role="status"><span class="co-paused-ic"><UIcon name="i-lucide-flame-kindling" class="size-4" /></span>{{ t('hours.paused') }}</p>
+        </Transition>
         <form class="relative mt-14 pl-14" novalidate @submit.prevent="submit">
           <!-- Oltin ip: qadamlar to'lgani sari pastga tikiladi -->
           <span class="thread-track" aria-hidden="true"><span class="thread-fill" :style="{ transform: `scaleY(${progress})` }" /></span>
@@ -369,7 +382,8 @@ onBeforeUnmount(() => {
                 type="button"
                 role="radio"
                 class="tcard"
-                :class="{ 'is-on': type === tp.id }"
+                :class="{ 'is-on': type === tp.id, 'is-off': !typeOn(tp.id) }"
+                :aria-disabled="!typeOn(tp.id)"
                 :data-type="tp.id"
                 :aria-checked="type === tp.id"
                 data-cursor="link"
@@ -377,7 +391,7 @@ onBeforeUnmount(() => {
               >
                 <span class="t-ico"><UIcon :name="tp.icon" class="size-5" /></span>
                 <span class="mt-5 block font-serif text-[1.45rem] leading-tight">{{ t(tp.label) }}</span>
-                <span class="mt-1 block text-[0.78rem] leading-snug opacity-65">{{ t(tp.hint, { fee: formatPrice(ORDER_RULES.deliveryFee, lang) }) }}</span>
+                <span class="mt-1 block text-[0.78rem] leading-snug opacity-65">{{ typeOn(tp.id) ? t(tp.hint, { fee: formatPrice(ord.deliveryFee, lang) }) : t('hours.typeOff') }}</span>
                 <span class="t-check" aria-hidden="true"><UIcon name="i-lucide-check" class="size-3" /></span>
               </button>
             </div>
@@ -421,7 +435,7 @@ onBeforeUnmount(() => {
             <button v-if="isOpen" type="button" class="asap mt-5" :class="{ 'is-on': when === 'asap' }" data-cursor="link" @click="pickWhen('asap', $event)">
               <span class="asap-pulse" aria-hidden="true" />
               <span class="font-serif text-[1.35rem]">{{ t('checkout.asap') }}</span>
-              <span class="ml-auto text-sm opacity-60 tabular-nums">{{ t('checkout.asapHint', { n: ORDER_RULES.leadMin }) }}</span>
+              <span class="ml-auto text-sm opacity-60 tabular-nums">{{ t('checkout.asapHint', { n: ord.leadMin }) }}</span>
             </button>
             <p v-else class="mt-5 flex items-center gap-2.5 text-sm text-wine"><UIcon name="i-lucide-moon" class="size-4" />{{ t('checkout.closedNow') }}</p>
 
@@ -733,4 +747,11 @@ onBeforeUnmount(() => {
 .roll-enter-active, .roll-leave-active { transition: transform 0.35s var(--ease-out-expo), opacity 0.2s; }
 .roll-enter-from { transform: translateY(100%); opacity: 0; }
 .roll-leave-to { transform: translateY(-100%); opacity: 0; }
+.tcard.is-off { opacity: 0.45; filter: grayscale(0.6); cursor: not-allowed; }
+.co-paused { display: flex; align-items: center; gap: 0.8rem; max-width: 36rem; padding: 0.9rem 1.1rem; border-radius: 1.2rem; font-size: 0.92rem; line-height: 1.4; color: var(--color-cream); background: linear-gradient(120deg, #7a2122, var(--color-wine)); box-shadow: 0 18px 34px -20px rgb(106 26 28 / 0.9); }
+.co-paused-ic { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; flex-shrink: 0; border-radius: 9999px; background: rgb(255 255 255 / 0.14); animation: flick 2.4s ease-in-out infinite; }
+@keyframes flick { 50% { transform: scale(1.08) rotate(-6deg); } }
+.paused-enter-active { transition: opacity 0.6s, translate 0.8s var(--ease-out-expo); }
+.paused-enter-from { opacity: 0; translate: 0 -10px; }
+@media (prefers-reduced-motion: reduce) { .co-paused-ic { animation: none; } }
 </style>

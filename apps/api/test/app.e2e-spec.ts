@@ -25,6 +25,14 @@ describe('API (e2e)', () => {
   it('PATCH /admin/orders/:id/status tokensiz 401', () =>
     request(app.getHttpServer()).patch('/admin/orders/0b6f3a8e-4c1d-4e2a-9f3b-1a2b3c4d5e6f/status').send({ status: 'cooking' }).expect(401));
 
+  it('GET /settings bazasiz standart sozlamalarni qaytaradi', async () => {
+    const r = await request(app.getHttpServer()).get('/settings').expect(200);
+    expect(r.body.week).toHaveLength(7);
+    expect(r.body.ordering.deliveryFee).toBeGreaterThanOrEqual(0);
+  });
+
+  it('PUT /admin/settings tokensiz 401', () => request(app.getHttpServer()).put('/admin/settings').send({}).expect(401));
+
   it('GET /admin/menu tokensiz 401', () => request(app.getHttpServer()).get('/admin/menu').expect(401));
 
   it('POST /admin/menu/items tokensiz 401', () =>

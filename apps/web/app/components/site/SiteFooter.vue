@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Locale } from '@ratatouille/shared/i18n';
 /**
  * Footer. Yuqorida — jonli holat (Toshkent vaqti bo'yicha "hozir ochiq/yopiq" va soat), sahifalar,
  * tashrif ma'lumoti va scroll progressini ko'rsatuvchi "yuqoriga" tugmasi (magnit).
@@ -10,8 +11,10 @@ const { t } = useI18n();
 const { hrefFor, follow } = useNav();
 const root = ref<HTMLElement>();
 const word = 'Ratatouille';
-const OPEN_H = 11;
-const CLOSE_H = 23;
+const settings = useSettings();
+const { locale } = useI18n();
+const hoursText = computed(() => hoursSummary(settings.value, t));
+const where = computed(() => addressOf(settings.value, locale.value as Locale));
 
 const links = computed(() => [
   { label: t('nav.home'), to: '#top' },
@@ -30,8 +33,9 @@ function readClock() {
   const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
   now.value = { h, m };
 }
-const isOpen = computed(() => !!now.value && now.value.h >= OPEN_H && now.value.h < CLOSE_H);
-const status = computed(() => (isOpen.value ? t('footer.open', { t: `${CLOSE_H}:00` }) : t('footer.closed', { t: `${OPEN_H}:00` })));
+const state = computed(() => (now.value ? openState(settings.value, t) : { open: false, time: '' }));
+const isOpen = computed(() => state.value.open);
+const status = computed(() => (state.value.open ? t('footer.open', { t: state.value.time }) : state.value.time ? t('footer.closed', { t: state.value.time }) : ''));
 const pad = (n: number) => String(n).padStart(2, '0');
 
 function go(e: MouseEvent, to: string) {
@@ -142,7 +146,7 @@ onBeforeUnmount(() => {
         <div>
           <p class="ft-status glass glass-light inline-flex items-center gap-2.5 rounded-full px-4 py-2 text-[0.72rem] font-semibold tracking-[0.06em]">
             <span class="ft-dot" :class="isOpen ? 'is-open' : 'is-closed'" />
-            <ClientOnly><span>{{ status }}</span><template #fallback><span>{{ t('visit.hoursValue') }}</span></template></ClientOnly>
+            <ClientOnly><span>{{ status }}</span><template #fallback><span>{{ hoursText }}</span></template></ClientOnly>
           </p>
           <SplitText tag="p" :text="t('home.tagline')" class="ft-lead mt-7 max-w-[24rem] font-serif text-[clamp(1.6rem,2.4vw,2.3rem)] leading-[1.1]" />
         </div>
@@ -164,8 +168,13 @@ onBeforeUnmount(() => {
         <!-- tashrif -->
         <div class="ft-col">
           <p class="eyebrow mb-5 opacity-50">{{ t('footer.visit') }}</p>
-          <p class="font-serif text-xl">{{ t('visit.hoursValue') }}</p>
-          <p class="mt-1 font-serif text-xl">{{ t('visit.whereValue') }}</p>
+          <p class="font-serif text-xl">{{ hoursText }}</p>
+          <p class="mt-1 font-serif text-xl">{{ where }}</p>
+          <a v-if="settings.contact.phone" :href="telHref(settings.contact.phone)" class="ft-tel mt-1 inline-block font-serif text-xl tabular-nums" data-cursor="link">{{ prettyTel(settings.contact.phone) }}</a>
+          <div v-if="settings.contact.instagram || settings.contact.telegram" class="mt-3 flex gap-2">
+            <a v-if="settings.contact.instagram" :href="settings.contact.instagram" target="_blank" rel="noopener" class="ft-soc" aria-label="Instagram" data-cursor="link"><UIcon name="i-lucide-instagram" class="size-4" /></a>
+            <a v-if="settings.contact.telegram" :href="settings.contact.telegram" target="_blank" rel="noopener" class="ft-soc" aria-label="Telegram" data-cursor="link"><UIcon name="i-lucide-send" class="size-4" /></a>
+          </div>
           <p class="mt-6 text-[0.68rem] tracking-[0.16em] uppercase opacity-50">{{ t('footer.local') }}</p>
           <p class="ft-clock mt-1 font-serif text-3xl tabular-nums">
             <ClientOnly><template v-if="now">{{ pad(now.h) }}<span class="ft-colon">:</span>{{ pad(now.m) }}</template><template #fallback>--:--</template></ClientOnly>
@@ -339,4 +348,8 @@ onBeforeUnmount(() => {
   .ft-dot.is-open::after,
   .ft-colon { animation: none; }
 }
+.ft-tel { transition: opacity 0.3s; }
+.ft-tel:hover { opacity: 0.7; }
+.ft-soc { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 9999px; border: 1px solid currentColor; opacity: 0.6; transition: opacity 0.3s, transform 0.5s var(--ease-out-expo); }
+.ft-soc:hover { opacity: 1; transform: translateY(-3px) rotate(-8deg); }
 </style>
