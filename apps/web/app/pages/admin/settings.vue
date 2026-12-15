@@ -40,7 +40,7 @@ const phoneDigits = ref('');
 const addrLang = ref<Locale>('uz');
 
 function hydrate(s: RestaurantSettings) {
-  const copy = structuredClone(toRaw(s));
+  const copy = JSON.parse(JSON.stringify(s)) as RestaurantSettings;
   copy.contact.address = { 'uz-Cyrl': '', ru: '', en: '', ...copy.contact.address };
   form.value = copy;
   phoneDigits.value = copy.contact.phone?.slice(4) ?? '';
@@ -49,7 +49,8 @@ function hydrate(s: RestaurantSettings) {
 /** Saqlanadigan ko'rinish: bo'sh tarjimalar va havolalar null/olib tashlanadi. */
 function normalized(): RestaurantSettings | null {
   if (!form.value) return null;
-  const f = structuredClone(toRaw(form.value));
+  // JSON orqali nusxa: har bir ichki maydon o'qiladi, shuning uchun o'zgarishlar soni va preview jonli yangilanadi
+  const f = JSON.parse(JSON.stringify(form.value)) as RestaurantSettings;
   f.contact.phone = phoneDigits.value.length === 9 ? `+998${phoneDigits.value}` : null;
   f.contact.address = Object.fromEntries(Object.entries(f.contact.address).filter(([, v]) => v && v.trim())) as RestaurantSettings['contact']['address'];
   for (const k of ['mapUrl', 'instagram', 'telegram'] as const) f.contact[k] = f.contact[k]?.trim() || null;
