@@ -247,3 +247,61 @@ export interface PublicReservation {
   table: { label: string; zone: string } | null;
   preferredTable: { label: string; zone: string } | null;
 }
+
+// ── Admin: menyu ───────────────────────────────────────────────────
+const optText = z.string().trim().max(400).optional();
+/** Tahrirlash formasidan keladigan 4 tilli matn: o'zbekcha majburiy, qolgani ixtiyoriy. */
+export const localizedInput = z.object({
+  uz: z.string().trim().min(1).max(400),
+  'uz-Cyrl': optText,
+  ru: optText,
+  en: optText,
+});
+
+export const createCategory = z.object({ name: localizedInput, isActive: z.boolean().optional() });
+export type CreateCategory = z.infer<typeof createCategory>;
+export const updateCategory = z
+  .object({ name: localizedInput.optional(), isActive: z.boolean().optional() })
+  .refine((v) => v.name !== undefined || v.isActive !== undefined, { message: "O'zgarish yo'q" });
+export type UpdateCategory = z.infer<typeof updateCategory>;
+
+const itemFields = {
+  categoryId: z.uuid(),
+  name: localizedInput,
+  description: localizedInput.nullable().optional(),
+  price: z.number().int().min(0).max(100_000_000),
+  imageUrl: z.url().max(600).nullable().optional(),
+  tags: z.array(menuTag).max(4).optional(),
+  weight: z.number().int().positive().max(100_000).nullable().optional(),
+  isAvailable: z.boolean().optional(),
+};
+export const createMenuItem = z.object(itemFields);
+export type CreateMenuItem = z.infer<typeof createMenuItem>;
+export const updateMenuItem = z
+  .object(itemFields)
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: "O'zgarish yo'q" });
+export type UpdateMenuItem = z.infer<typeof updateMenuItem>;
+
+/** Tartib: kategoriyalar yoki bitta kategoriya ichidagi taomlar, yuqoridan pastga. */
+export const reorderIds = z.object({ ids: z.array(z.uuid()).min(1).max(500) });
+export type ReorderIds = z.infer<typeof reorderIds>;
+
+export interface AdminMenuCategory extends Omit<MenuCategory, 'items'> {
+  isActive: boolean;
+  items: MenuItem[];
+}
+
+/** Slug: o'zbekcha nomdan lotin harflari, raqamlar va chiziqcha. */
+export function slugify(s: string): string {
+  return (
+    s
+      .toLowerCase()
+      .replace(/[ʻʼ'`‘’№]/g, '')
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'taom'
+  );
+}
