@@ -293,3 +293,22 @@ export function slugify(s: string): string {
       .slice(0, 60) || 'taom'
   );
 }
+
+// ── Zal xaritasi (admin) ────────────────────────────────────────────
+export const TABLE_ZONES = ['window', 'center', 'sofa', 'terrace', 'private'] as const;
+export const floorTable = z.object({
+  id: z.uuid().optional(),
+  number: z.number().int().min(1, 'Stol raqami 1 dan boshlanadi').max(999),
+  seats: z.number().int().min(1, "Kamida 1 o'rin").max(30, "Ko'pi bilan 30 o'rin"),
+  zone: z.enum(TABLE_ZONES),
+  shape: z.enum(['round', 'rect']),
+  posX: z.number().int().min(0).max(100),
+  posY: z.number().int().min(0).max(100),
+  isActive: z.boolean(),
+});
+export type FloorTableInput = z.infer<typeof floorTable>;
+/** Butun zal bir martada saqlanadi: ro'yxatda yo'q stollar o'chiriladi. */
+export const saveFloor = z
+  .object({ tables: z.array(floorTable).max(120) })
+  .refine((v) => new Set(v.tables.map((t) => t.number)).size === v.tables.length, { message: 'Stol raqamlari takrorlanmasligi kerak', path: ['tables'] });
+export type SaveFloor = z.infer<typeof saveFloor>;

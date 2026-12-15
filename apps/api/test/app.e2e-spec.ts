@@ -22,6 +22,8 @@ describe('API (e2e)', () => {
   it('GET /admin/summary soxta token bilan 401 qaytaradi', () =>
     request(app.getHttpServer()).get('/admin/summary').set('Authorization', 'Bearer abc.def.ghi').expect(401));
 
+  it('PUT /admin/tables tokensiz 401', () => request(app.getHttpServer()).put('/admin/tables').send({ tables: [] }).expect(401));
+
   it('PATCH /admin/orders/:id/status tokensiz 401', () =>
     request(app.getHttpServer()).patch('/admin/orders/0b6f3a8e-4c1d-4e2a-9f3b-1a2b3c4d5e6f/status').send({ status: 'cooking' }).expect(401));
 

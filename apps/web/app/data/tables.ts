@@ -1,6 +1,6 @@
 /**
- * Zal xaritasi (namunaviy). Koordinatalar — pol kengligi/balandligiga nisbatan foiz.
- * Admin panel kelganda bu ro'yxat bazadagi `dining_tables` jadvalidan olinadi.
+ * Zal xaritasi yordamchilari. Stollarning o'zi bazadan keladi (`useFloor`, admin: /admin/floor).
+ * Koordinatalar — pol kengligi/balandligiga nisbatan foiz.
  */
 export type Zone = 'window' | 'center' | 'sofa' | 'terrace' | 'private';
 
@@ -13,20 +13,6 @@ export interface FloorTable {
   y: number;
   shape: 'round' | 'rect';
 }
-
-export const FLOOR: FloorTable[] = [
-  { id: 't1', no: 1, zone: 'window', seats: 2, x: 12, y: 17, shape: 'round' },
-  { id: 't2', no: 2, zone: 'window', seats: 2, x: 27, y: 17, shape: 'round' },
-  { id: 't3', no: 3, zone: 'window', seats: 4, x: 44, y: 18, shape: 'rect' },
-  { id: 't4', no: 4, zone: 'sofa', seats: 4, x: 9, y: 50, shape: 'rect' },
-  { id: 't5', no: 5, zone: 'sofa', seats: 6, x: 9, y: 80, shape: 'rect' },
-  { id: 't6', no: 6, zone: 'center', seats: 4, x: 30, y: 50, shape: 'round' },
-  { id: 't7', no: 7, zone: 'center', seats: 6, x: 48, y: 56, shape: 'round' },
-  { id: 't8', no: 8, zone: 'center', seats: 2, x: 31, y: 82, shape: 'round' },
-  { id: 't9', no: 9, zone: 'terrace', seats: 2, x: 81, y: 16, shape: 'round' },
-  { id: 't10', no: 10, zone: 'terrace', seats: 4, x: 83, y: 42, shape: 'round' },
-  { id: 't11', no: 11, zone: 'private', seats: 8, x: 82, y: 82, shape: 'rect' },
-];
 
 /** Stul joylari (stol markaziga nisbatan, stol o'lchamining ulushida). */
 export function chairs(t: FloorTable): { x: number; y: number; r: number }[] {
@@ -44,12 +30,6 @@ export function chairs(t: FloorTable): { x: number; y: number; r: number }[] {
     return { x: ((k + 0.5) / per - 0.5) * 0.9, y: side * 0.78, r: side < 0 ? 0 : 180 };
   });
 }
-
-/** 11:00 dan 22:00 gacha har 30 daqiqa. */
-export const SLOTS = Array.from({ length: 23 }, (_, i) => {
-  const m = 11 * 60 + i * 30;
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-});
 
 /** Toshkent vaqtidagi hozirgi sana va daqiqa (server va brauzer vaqt mintaqasidan qat'i nazar). */
 export function tashkentNow() {
