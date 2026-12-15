@@ -1,8 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import { schema, type Db } from '@ratatouille/db';
-import type { CreateReservation, DiningTable, PublicReservation } from '@ratatouille/shared';
+import { reservationProblem, type CreateReservation, type DiningTable, type PublicReservation } from '@ratatouille/shared';
 import { InjectDb, requireDb } from '../database/database.module.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { isPublicCode, makePublicCode, maskPhone } from '../orders/code.js';
 
 type TableRow = typeof schema.diningTables.$inferSelect;
@@ -20,11 +21,16 @@ export const toTable = (t: TableRow): DiningTable => ({
 
 @Injectable()
 export class ReservationsService {
-  constructor(@InjectDb() private readonly db: Db | null) {}
+  constructor(
+    @InjectDb() private readonly db: Db | null,
+    private readonly settings: SettingsService,
+  ) {}
 
   /** So'rov "pending" holatida tushadi; stolni xodim tasdiqlashda biriktiradi. */
   async create(input: CreateReservation) {
     const db = requireDb(this.db);
+    const problem = reservationProblem(await this.settings.get(), input.startsAt, input.partySize, Date.now());
+    if (problem) throw new BadRequestException(problem);
     let preferredTableId: string | null = null;
     if (input.tableNo) {
       const [t] = await db.select().from(schema.diningTables).where(eq(schema.diningTables.number, input.tableNo)).limit(1);

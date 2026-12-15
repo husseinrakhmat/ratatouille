@@ -3,6 +3,7 @@ import { localeNames, type Locale } from '@ratatouille/shared/i18n';
 
 /** To'liq ekranli menyu: burger nuqtasidan doira bo'lib ochiladi, havolalar 3D aylanib chiqadi. */
 const { t, locale, locales, setLocale } = useI18n();
+const settings = useSettings();
 const open = useMenuOpen();
 const root = ref<HTMLElement>();
 const items = computed(() => [
@@ -86,7 +87,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
           </button>
         </div>
       </div>
-      <p class="font-serif text-lg italic opacity-70" data-mfade>{{ t('visit.hoursValue') }} · {{ t('visit.whereValue') }}</p>
+      <p class="font-serif text-lg italic opacity-70" data-mfade>{{ hoursSummary(settings, t) }} · {{ addressOf(settings, locale as Locale) }}</p>
     </div>
   </div>
 </template>
