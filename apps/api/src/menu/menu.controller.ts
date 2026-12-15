@@ -11,7 +11,7 @@ export class MenuController {
     const menu = await this.menu.getMenu();
     // Faqat muvaffaqiyatli javob keshlanadi: @Header() xato (503) javobga ham
     // qo'yilardi va CDN xatoni bir necha daqiqa ko'rsatib turardi
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60');
     return menu;
   }
 }
