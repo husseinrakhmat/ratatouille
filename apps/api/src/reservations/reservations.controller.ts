@@ -20,7 +20,7 @@ export class ReservationsController {
 
   /** Zal xaritasi uchun faol stollar. */
   @Get('tables')
-  @Header('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300')
+  @Header('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=60')
   tables() {
     return this.reservations.tables();
   }

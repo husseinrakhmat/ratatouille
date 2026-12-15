@@ -2,7 +2,7 @@
 import type { Locale } from '@ratatouille/shared/i18n';
 import { formatDay } from '~/data/blog';
 import { reservationSlots, toMin } from '@ratatouille/shared';
-import { FLOOR, chairs, tashkentNow, addDays, formatPhone, type FloorTable } from '~/data/tables';
+import { chairs, tashkentNow, addDays, formatPhone, type FloorTable } from '~/data/tables';
 
 /**
  * Zal xaritasi. Tunda yoritilgan zalni yuqoridan, ozgina qiyalab ko'rasiz.
@@ -15,6 +15,7 @@ const { t, locale } = useI18n();
 const lang = computed(() => locale.value as Locale);
 const { public: config } = useRuntimeConfig();
 const settings = useSettings();
+const { tables: FLOOR } = useFloor();
 const rsv = computed(() => settings.value.reservations);
 /** Tanlangan kunning bo'sh vaqtlari (ish vaqti va oxirgi stol qoidasi bo'yicha). */
 const SLOTS = computed(() => (day.value ? reservationSlots(settings.value, day.value) : []));
