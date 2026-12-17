@@ -312,3 +312,65 @@ export const saveFloor = z
   .object({ tables: z.array(floorTable).max(120) })
   .refine((v) => new Set(v.tables.map((t) => t.number)).size === v.tables.length, { message: 'Stol raqamlari takrorlanmasligi kerak', path: ['tables'] });
 export type SaveFloor = z.infer<typeof saveFloor>;
+
+// ── Blog ───────────────────────────────────────────────────────────
+export const BLOG_CATEGORIES = ['recipes', 'secrets', 'news'] as const;
+export type BlogCategory = (typeof BLOG_CATEGORIES)[number];
+const longText = z.string().trim().max(3000).optional();
+export const localizedLong = z.object({ uz: z.string().trim().min(1, "Xatboshi bo'sh").max(3000), 'uz-Cyrl': longText, ru: longText, en: longText });
+const blogPostFields = {
+  slug: z.string().trim().regex(/^[a-z0-9-]{2,80}$/, 'Havola faqat lotin harflari, raqam va chiziqchadan iborat').optional(),
+  category: z.enum(BLOG_CATEGORIES),
+  title: localizedInput,
+  excerpt: localizedInput,
+  body: z.array(localizedLong).min(1, 'Kamida bitta xatboshi yozing').max(30),
+  author: z.string().trim().min(1, 'Muallifni yozing').max(80),
+  minutes: z.number().int().min(1).max(60),
+  imageUrl: z.url().nullable().optional(),
+  dishSlug: z.string().trim().max(80).nullable().optional(),
+  /** null — qoralama. */
+  publishedAt: z.iso.datetime({ offset: true }).nullable(),
+};
+export const createBlogPost = z.object(blogPostFields);
+export type CreateBlogPost = z.infer<typeof createBlogPost>;
+export const updateBlogPost = z.object(blogPostFields).partial().refine((v) => Object.keys(v).length > 0, { message: "O'zgarish yo'q" });
+export type UpdateBlogPost = z.infer<typeof updateBlogPost>;
+
+export const chefWordInput = z.object({
+  id: z.uuid().optional(),
+  name: z.string().trim().min(1, 'Oshpaz ismini yozing').max(80),
+  role: localizedInput,
+  quote: localizedLong,
+  imageUrl: z.url().nullable().optional(),
+  dishSlug: z.string().trim().max(80).nullable().optional(),
+  isActive: z.boolean(),
+});
+export const saveChefWords = z.object({ chefs: z.array(chefWordInput).max(20) });
+export type SaveChefWords = z.infer<typeof saveChefWords>;
+
+export interface BlogPost {
+  id: string;
+  slug: string;
+  category: BlogCategory;
+  title: LocalizedText;
+  excerpt: LocalizedText;
+  body: LocalizedText[];
+  author: string;
+  minutes: number;
+  imageUrl: string | null;
+  dishSlug: string | null;
+  publishedAt: string | null;
+}
+export interface ChefWord {
+  id: string;
+  name: string;
+  role: LocalizedText;
+  quote: LocalizedText;
+  imageUrl: string | null;
+  dishSlug: string | null;
+  isActive: boolean;
+}
+export interface BlogFeed {
+  posts: BlogPost[];
+  chefs: ChefWord[];
+}

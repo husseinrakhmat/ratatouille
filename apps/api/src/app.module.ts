@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { SettingsModule } from './settings/settings.module.js';
+import { BlogModule } from './blog/blog.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health/health.controller.js';
@@ -17,6 +18,7 @@ import { ReservationsModule } from './reservations/reservations.module.js';
     ReservationsModule,
     OrdersModule,
     AdminModule,
+    BlogModule,
   ],
   controllers: [HealthController],
 })

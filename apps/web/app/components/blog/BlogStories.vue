@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Locale } from '@ratatouille/shared/i18n';
-import { ARTICLES, formatDay, tr, type Article, type BlogCategory } from '~/data/blog';
-import { dishImage } from '~/data/showcase';
+import type { BlogCategory } from '@ratatouille/shared';
+import { formatDay, tr } from '~/data/blog';
+import type { Article } from '~/composables/useBlog';
 
 /**
  * "What's on our Plate" bo'limi → maqolalar. Yorliqlar ostidagi chiziq suyuqdek sirpanadi,
@@ -20,9 +21,14 @@ useFloaters(root);
 type Tab = 'all' | BlogCategory;
 const tabs: Tab[] = ['all', 'recipes', 'secrets', 'news'];
 const tab = ref<Tab>('all');
-const list = computed(() => (tab.value === 'all' ? ARTICLES : ARTICLES.filter((a) => a.category === tab.value)));
+const { posts: ARTICLES } = useBlog();
+const list = computed(() => (tab.value === 'all' ? ARTICLES.value : ARTICLES.value.filter((a) => a.category === tab.value)));
 const shown = ref<Article[]>(list.value);
-const count = (k: Tab) => (k === 'all' ? ARTICLES.length : ARTICLES.filter((a) => a.category === k).length);
+// Ma'lumot server/brauzerda kelganda (yoki admin yangilaganda) ro'yxat yangilanadi
+watch(ARTICLES, () => {
+  if (!busy) shown.value = list.value;
+});
+const count = (k: Tab) => (k === 'all' ? ARTICLES.value.length : ARTICLES.value.filter((a) => a.category === k).length);
 const date = (iso: string) => formatDay(iso, lang.value);
 
 let motion: ReturnType<typeof useMotion> | undefined;
@@ -234,7 +240,7 @@ onBeforeUnmount(() => {
         <div class="bs-tilt">
           <div class="bs-plate-zone">
             <span class="bs-plate-shadow" />
-            <img :src="dishImage(a.dish)" alt="" loading="lazy" class="bs-plate" />
+            <img :src="a.image" alt="" loading="lazy" class="bs-plate" />
           </div>
           <p class="bs-meta">
             <span class="bs-chip">{{ t(`blog.${a.category}`) }}</span>
@@ -258,7 +264,7 @@ onBeforeUnmount(() => {
           <button ref="closeBtn" class="rd-close" type="button" :aria-label="t('blog.close')" data-cursor="link" @click="close">
             <UIcon name="i-lucide-x" class="size-5" />
           </button>
-          <div class="rd-plate-zone"><img :src="dishImage(reading.dish)" alt="" class="rd-plate" /></div>
+          <div class="rd-plate-zone"><img :src="reading.image" alt="" class="rd-plate" /></div>
           <p class="bs-meta justify-center" data-rd>
             <span class="bs-chip">{{ t(`blog.${reading.category}`) }}</span>
             <span>{{ date(reading.date) }} · {{ t('blog.minutes', { n: reading.minutes }) }}</span>
@@ -272,7 +278,7 @@ onBeforeUnmount(() => {
             <RButton :label="t('blog.toMenu')" variant="wine" @click="toMenu" />
           </div>
         </div>
-        <div ref="fly" class="rd-fly" aria-hidden="true"><img :src="dishImage(reading.dish)" alt="" /></div>
+        <div ref="fly" class="rd-fly" aria-hidden="true"><img :src="reading.image" alt="" /></div>
       </div>
     </Teleport>
   </section>
