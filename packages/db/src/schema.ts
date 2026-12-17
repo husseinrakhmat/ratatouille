@@ -295,3 +295,19 @@ export const chefWords = pgTable(
   },
   (t) => [pgPolicy("chef_words: hamma o'qiydi", { for: 'select', to: [anonRole, authenticatedRole], using: sql`${t.isActive}` })],
 ).enableRLS();
+
+// ── Bosh sahifa kontenti (bitta yozuv) ─────────────────────────────
+export const siteContent = pgTable(
+  'site_content',
+  {
+    id: integer('id').primaryKey().default(1),
+    /** @ratatouille/shared `siteContent` sxemasi bo'yicha tekshirilgan JSON. */
+    data: jsonb('data').notNull(),
+    updatedBy: uuid('updated_by').references(() => authUsers.id, { onDelete: 'set null' }),
+    ...timestamps,
+  },
+  (t) => [
+    check('site_content_single_row', sql`${t.id} = 1`),
+    pgPolicy("site_content: hamma o'qiydi", { for: 'select', to: [anonRole, authenticatedRole], using: sql`true` }),
+  ],
+).enableRLS();

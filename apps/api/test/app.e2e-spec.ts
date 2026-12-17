@@ -37,6 +37,8 @@ describe('API (e2e)', () => {
 
   it('PUT /admin/settings tokensiz 401', () => request(app.getHttpServer()).put('/admin/settings').send({}).expect(401));
 
+  it('PUT /admin/content tokensiz 401', () => request(app.getHttpServer()).put('/admin/content').send({}).expect(401));
+
   it('GET /admin/menu tokensiz 401', () => request(app.getHttpServer()).get('/admin/menu').expect(401));
 
   it('POST /admin/menu/items tokensiz 401', () =>

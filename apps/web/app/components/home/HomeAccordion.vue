@@ -7,20 +7,22 @@ import { formatPrice, pickText, type Locale } from '@ratatouille/shared/i18n';
  * taom nomining bosh harfi turadi: ochilgan panelniki kattalashib ko'tariladi.
  * Ochiq panelda surat kursorga qarab chuqurlikda siljiydi, ma'lumot shisha karta ichida.
  */
-const SLUGS = ['osh', 'lagmon', 'manti', 'ratatouille', 'cezar'] as const;
 
 const { t, locale } = useI18n();
 const lang = computed(() => locale.value as Locale);
 const { data: menu } = await useMenu();
 const cart = useCart();
 const flyToCart = useFlyToCart();
+/** Beshta ustun — admin panelda tanlanadi. */
+const content = useContent();
 
 const items = computed(() => menu.value.flatMap((c) => c.items));
 const panels = computed(() =>
-  SLUGS.map((slug) => {
+  content.value.accordion.slugs.map((slug) => {
     const item = items.value.find((i) => i.slug === slug);
     const name = item ? pickText(item.name, lang.value) : slug;
-    return { slug, item, name, letter: [...name][0]!.toUpperCase() };
+    const image = isCutout(slug) ? `/images/home/fx/cat-${slug}.webp` : (item?.imageUrl ?? '/images/home/plate.webp');
+    return { slug, item, name, image, letter: ([...name][0] ?? '?').toUpperCase() };
   }),
 );
 
@@ -106,7 +108,7 @@ function key(e: KeyboardEvent) {
   const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
   if (!d) return;
   e.preventDefault();
-  active.value = (active.value + d + SLUGS.length) % SLUGS.length;
+  active.value = (active.value + d + panels.value.length) % panels.value.length;
   root.value?.querySelectorAll<HTMLElement>('.ac-card')[active.value]?.focus();
 }
 
@@ -171,7 +173,7 @@ onBeforeUnmount(() => {
           @pointermove="(e) => look(e, i)"
           @pointerleave="leave"
         >
-          <img class="ac-img" :src="`/images/home/fx/cat-${p.slug}.webp`" :alt="p.name" loading="lazy" draggable="false" />
+          <img class="ac-img" :src="p.image" :alt="p.name" loading="lazy" draggable="false" />
           <span class="ac-shade" aria-hidden="true" />
           <span class="ac-sheen" aria-hidden="true" />
 

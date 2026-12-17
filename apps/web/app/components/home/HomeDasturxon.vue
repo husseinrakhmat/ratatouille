@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { formatPrice, pickText, type Locale } from '@ratatouille/shared/i18n';
-import { dishImage } from '~/data/showcase';
 
 /**
  * Dasturxon yozish. Mehmonlar sonini tanlaysiz — dasturxon kengayadi, har bir mehmonga

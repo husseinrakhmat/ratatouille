@@ -1,4 +1,3 @@
-import { dishImage } from '~/data/showcase';
 
 /**
  * Taom rasmi savat belgisiga yoy bo'ylab "uchib" boradi, yetib borganda belgi tebranadi.

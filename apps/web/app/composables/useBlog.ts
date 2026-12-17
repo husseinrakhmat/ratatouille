@@ -1,6 +1,5 @@
 import type { BlogCategory, BlogFeed } from '@ratatouille/shared';
 import type { LocalizedText } from '@ratatouille/shared/i18n';
-import { dishImage } from '~/data/showcase';
 
 export interface Article {
   slug: string;
