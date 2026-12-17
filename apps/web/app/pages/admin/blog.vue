@@ -9,7 +9,6 @@
  */
 import { BLOG_CATEGORIES, slugify, type AdminMenuCategory, type BlogCategory, type BlogFeed, type BlogPost, type ChefWord } from '@ratatouille/shared';
 import { toCyrillic, type Locale, type LocalizedText } from '@ratatouille/shared/i18n';
-import { dishImage } from '~/data/showcase';
 import { formatDay } from '~/data/blog';
 
 definePageMeta({ middleware: 'admin' });

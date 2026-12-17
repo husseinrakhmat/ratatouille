@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { formatPrice, pickText, type Locale } from '@ratatouille/shared/i18n';
-import { dishImage } from '~/data/showcase';
-import { TASTES } from '~/data/taste';
 
 /**
  * Ta'm g'ildiragi. Sommelye "aroma g'ildiragi" va soat bezeli ruhida: ingichka shkala,
@@ -16,8 +14,11 @@ const { data: menu } = await useMenu();
 const cart = useCart();
 const flyToCart = useFlyToCart();
 const uid = useId();
+/** Admin panelda har bir ta'mga taom, nur rangi va qizg'inlik tanlanadi. */
+const content = useContent();
+const TASTES = computed(() => content.value.taste);
 
-const N = TASTES.length;
+const N = 5; // ta'mlar soni sxemada qat'iy
 const STEP = 360 / N;
 const START = 3; // "To'yimli" — osh
 
@@ -25,13 +26,14 @@ const items = computed(() => menu.value.flatMap((c) => c.items));
 /** live — ko'rsatkich ostidagi so'z (sudrash paytida ham), shown — ekrandagi taom. */
 const live = ref(START);
 const shown = ref(START);
-const taste = computed(() => TASTES[shown.value]!);
+const taste = computed(() => TASTES.value[shown.value]!);
 const dish = computed(() => items.value.find((i) => i.slug === taste.value.slug));
 const nameOf = (slug: string) => {
   const d = items.value.find((i) => i.slug === slug);
   return d ? pickText(d.name, lang.value) : '';
 };
 const name = computed(() => nameOf(taste.value.slug));
+const imageOf = (slug: string) => items.value.find((i) => i.slug === slug)?.imageUrl ?? null;
 const why = computed(() => t(`taste.why${taste.value.key[0]!.toUpperCase()}${taste.value.key.slice(1)}`));
 const justAdded = ref(false);
 
@@ -188,7 +190,7 @@ function swap(prev: number, next: number, dir: number) {
   const el = root.value!;
   if (!motion || motion.reduced) {
     shown.value = next;
-    el.style.setProperty('--glow', TASTES[next]!.glow);
+    el.style.setProperty('--glow', TASTES.value[next]!.glow);
     motion?.gsap.set(el.querySelectorAll('.tt-plate'), { autoAlpha: 0 });
     motion?.gsap.set(el.querySelector(`.tt-plate[data-i="${next}"]`), { autoAlpha: 1 });
     return;
@@ -200,7 +202,7 @@ function swap(prev: number, next: number, dir: number) {
   el.querySelectorAll<HTMLElement>('.tt-plate').forEach((p) => {
     if (p !== outP && p !== inP) gsap.to(p, { autoAlpha: 0, duration: 0.3, overwrite: true });
   });
-  gsap.to(el, { '--glow': TASTES[next]!.glow, duration: 1.4, ease: 'power2.inOut' });
+  gsap.to(el, { '--glow': TASTES.value[next]!.glow, duration: 1.4, ease: 'power2.inOut' });
   gsap.timeline()
     .set(outP, { zIndex: 1 }, 0)
     .to(outP, { rotate: -48 * dir, xPercent: -14 * dir, scale: 0.86, duration: 1, ease: 'power3.inOut', overwrite: true }, 0)
@@ -254,7 +256,7 @@ onMounted(() => {
   const el = root.value!;
   setBezel = gsap.quickSetter(bezel.value!, 'rotation', 'deg') as (v: number) => void;
   setBezel(state.r);
-  el.style.setProperty('--glow', TASTES[START]!.glow);
+  el.style.setProperty('--glow', TASTES.value[START]!.glow);
   gsap.set(el.querySelectorAll('.tt-plate'), { autoAlpha: 0 });
   gsap.set(el.querySelector(`.tt-plate[data-i="${START}"]`), { autoAlpha: 1, zIndex: 2 });
 
@@ -384,7 +386,7 @@ onBeforeUnmount(() => ctx?.revert());
           <div class="tt-plate-wrap">
             <div class="tt-plate-spin">
               <div v-for="(ts, i) in TASTES" :key="ts.key" class="tt-plate" :data-i="i">
-                <img :src="dishImage(ts.slug)" :alt="nameOf(ts.slug)" width="900" height="900" draggable="false" :loading="i === START ? 'eager' : 'lazy'" />
+                <img :src="dishImage(ts.slug, false, imageOf(ts.slug))" :class="{ 'is-photo': !isCutout(ts.slug) }" :alt="nameOf(ts.slug)" width="900" height="900" draggable="false" :loading="i === START ? 'eager' : 'lazy'" />
               </div>
             </div>
           </div>
@@ -424,6 +426,12 @@ onBeforeUnmount(() => ctx?.revert());
 </template>
 
 <style scoped>
+.tt-plate img.is-photo {
+  border-radius: 9999px;
+  object-fit: cover;
+  aspect-ratio: 1;
+}
+
 .tt {
   --glow: #e08a3c;
   background: #120e0d;

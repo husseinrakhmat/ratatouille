@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatPrice, pickText, type Locale } from '@ratatouille/shared/i18n';
-import { FALLBACK, SHOWCASE, dishImage, type Showcase } from '~/data/showcase';
+import { blankDetail, type ShowcaseDetail } from '@ratatouille/shared';
 
 /**
  * "Bugun stolimizda" — taom vitrinasi.
@@ -12,6 +12,8 @@ import { FALLBACK, SHOWCASE, dishImage, type Showcase } from '~/data/showcase';
 const { t, locale } = useI18n();
 const lang = computed(() => locale.value as Locale);
 const { data: menu } = await useMenu();
+const content = useContent();
+const FALLBACK = blankDetail();
 const cart = useCart();
 const cartPulse = useCartPulse();
 
@@ -23,14 +25,16 @@ interface Dish {
   description: string;
   price: number;
   available: boolean;
-  sc: Showcase;
+  imageUrl: string | null;
+  sc: ShowcaseDetail;
   rank: number;
 }
 
-const dishes = computed<Dish[]>(() =>
-  (menu.value ?? [])
-    .flatMap((c) =>
-      c.items.map((i) => ({
+/** Restoran egasi admin panelda tanlagan taomlar, o'sha tartibda (menyuda yo'qlari tushib qoladi). */
+const dishes = computed<Dish[]>(() => {
+  const all = new Map(
+    (menu.value ?? []).flatMap((c) =>
+      c.items.map((i) => [i.slug, {
         id: i.id,
         slug: i.slug,
         name: pickText(i.name, lang.value),
@@ -38,26 +42,37 @@ const dishes = computed<Dish[]>(() =>
         description: i.description ? pickText(i.description, lang.value) : '',
         price: i.price,
         available: i.isAvailable,
-        sc: SHOWCASE[i.slug] ?? FALLBACK,
+        imageUrl: i.imageUrl,
+        sc: content.value.highlights.details[i.slug] ?? FALLBACK,
         rank: 0,
-      })),
-    )
-    .sort((a, b) => b.sc.rating - a.sc.rating || b.sc.votes - a.sc.votes)
-    .map((d, n) => ({ ...d, rank: n + 1 })),
-);
+      }] as const),
+    ),
+  );
+  return content.value.highlights.slugs
+    .map((s) => all.get(s))
+    .filter((d): d is NonNullable<typeof d> => !!d)
+    .map((d, n) => ({ ...d, rank: n + 1 }));
+});
 
 /** active — tanlangan taom; shown — ekranda ko'rinib turgani (almashish animatsiyasi o'rtasida yangilanadi). */
 const active = ref(0);
 const shown = ref(0);
 const dish = computed(() => dishes.value[shown.value]);
 const tab = ref<'overview' | 'ingredients' | 'nutrition'>('overview');
+/** Admin to'ldirmagan bo'limlar (tarkib, ozuqaviy qiymat) ko'rsatilmaydi. */
+const tabs = computed(() => {
+  const sc = dish.value?.sc;
+  return (['overview', 'ingredients', 'nutrition'] as const).filter((k) => k === 'overview' || (k === 'ingredients' ? !!sc?.ingredients.length : !!sc?.kcal));
+});
+watch(tabs, (list) => {
+  if (!list.includes(tab.value)) tab.value = 'overview';
+});
 const qty = ref(1);
 const justAdded = ref(false);
 const autoplay = ref(true);
 
 // ── Layk / dizlayk (brauzerda eslab qolinadi) ───────────────────────
 const votes = ref<Record<string, 1 | -1>>({});
-const likeCount = computed(() => (dish.value ? dish.value.sc.likes + (votes.value[dish.value.slug] === 1 ? 1 : 0) : 0));
 
 const root = ref<HTMLElement>();
 const tabsEl = ref<HTMLElement>();
@@ -72,7 +87,6 @@ let hovering = false;
 let entered = false;
 
 const AUTO = 7; // soniya
-const fmt = (n: number) => n.toFixed(1);
 const price = computed(() => (dish.value ? formatPrice(dish.value.price * qty.value, lang.value) : ''));
 
 const q = (s: string) => root.value?.querySelectorAll<HTMLElement>(s) ?? [];
@@ -192,7 +206,7 @@ function transition(dir: number) {
         .fromTo(q('.swap-out'), { y: 12, opacity: 0, filter: 'blur(8px)' }, { y: 0, opacity: 1, filter: 'blur(0px)', stagger: 0.06, duration: 0.8, ease: 'expo.out' }, 0.15)
         .fromTo(q('.panel-item'), { y: 10, opacity: 0 }, { y: 0, opacity: 1, stagger: 0.04, duration: 0.6, ease: 'expo.out' }, 0.25)
         .add(animatePanelValues, 0.3);
-      countUp(q1('.rate-val'), dishes.value[shown.value]!.sc.rating, 1);
+      countUp(q1('.rate-val'), dishes.value[shown.value]!.rank);
       moveTabLine(true);
     });
   }, 0.5);
@@ -236,7 +250,7 @@ async function setTab(next: typeof tab.value) {
 }
 
 function showIngredients() {
-  setTab('ingredients');
+  setTab(tabs.value.includes('ingredients') ? 'ingredients' : 'overview');
   motion?.gsap.fromTo(q('.info-card'), { scale: 1 }, { keyframes: [{ scale: 1.025, duration: 0.18, ease: 'power2.out' }, { scale: 1, duration: 0.6, ease: 'expo.out' }] });
 }
 
@@ -264,7 +278,6 @@ function vote(v: 1 | -1, e: MouseEvent) {
       const a = (k / 7) * Math.PI * 2;
       gsap.fromTo(p, { x: 0, y: 0, scale: 1, opacity: 1 }, { x: Math.cos(a) * 26, y: Math.sin(a) * 26, scale: 0, opacity: 0, duration: 0.7, ease: 'expo.out', onComplete: () => p.remove() });
     }
-    gsap.fromTo(btn.querySelector('.vote-num'), { yPercent: 100, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.5, ease: 'expo.out' });
   } else {
     gsap.fromTo(icon, { rotate: 0 }, { keyframes: [{ rotate: v === -1 ? 14 : -10, duration: 0.12 }, { rotate: v === -1 ? -10 : 6, duration: 0.14 }, { rotate: 0, duration: 0.4, ease: 'expo.out' }] });
   }
@@ -302,7 +315,7 @@ function addToCart() {
   const a = src.getBoundingClientRect();
   const b = target.getBoundingClientRect();
   const fly = document.createElement('img');
-  fly.src = dishImage(d.slug, true);
+  fly.src = dishImage(d.slug, true, d.imageUrl);
   fly.className = 'fly-plate';
   Object.assign(fly.style, { left: `${a.left + a.width / 2 - 40}px`, top: `${a.top + a.height / 2 - 40}px` });
   document.body.appendChild(fly);
@@ -379,7 +392,7 @@ function entrance() {
     .fromTo(q('.thumb-pill'), { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.9 }, 1.5)
     .fromTo(q('.counter'), { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.9 }, 1.4)
     .add(() => {
-      countUp(q1('.rate-val'), dish.value?.sc.rating ?? 0, 1);
+      countUp(q1('.rate-val'), dish.value?.rank ?? 1);
       animatePanelValues();
     }, 1.2);
 }
@@ -561,7 +574,7 @@ const nutrition = computed(() => {
               :data-reveal="i === 0 ? '' : undefined"
             >
               <div class="plate-spin size-full">
-                <img :src="dishImage(d.slug)" :alt="d.name" width="900" height="900" class="size-full object-contain select-none" draggable="false" :loading="i === 0 ? 'eager' : 'lazy'" />
+                <img :src="dishImage(d.slug, false, d.imageUrl)" :alt="d.name" width="900" height="900" class="size-full select-none" :class="isCutout(d.slug) ? 'object-contain' : 'photo-plate'" draggable="false" :loading="i === 0 ? 'eager' : 'lazy'" />
               </div>
             </div>
           </div>
@@ -576,7 +589,7 @@ const nutrition = computed(() => {
           </h3>
           <p class="act mt-5 font-serif text-2xl italic tabular-nums" data-reveal>{{ formatPrice(dish.price, lang) }}<span class="ml-2 align-middle font-sans text-xs not-italic opacity-50">/ {{ t('highlights.per') }}</span></p>
           <div class="mt-6 flex flex-wrap items-center justify-center gap-x-7 gap-y-3 text-[0.8rem] font-medium md:justify-start">
-            <button type="button" class="act link-act" data-cursor="link" data-reveal @click="showIngredients">
+            <button v-show="tabs.includes('ingredients')" type="button" class="act link-act" data-cursor="link" data-reveal @click="showIngredients">
               <span class="link-ico"><UIcon name="i-lucide-leaf" class="size-3.5" /></span>{{ t('highlights.ingredients') }}
             </button>
             <a href="#tables" class="act link-act" data-cursor="link" data-reveal>
@@ -595,7 +608,7 @@ const nutrition = computed(() => {
               <div ref="tabsEl" class="card-item relative mb-5 flex rounded-full bg-ink/5 p-1 text-[0.72rem] font-semibold" role="tablist">
                 <span class="tab-line absolute top-1 bottom-1 left-0 rounded-full bg-white shadow-[0_4px_14px_-6px_rgb(42_26_23/0.35)]" />
                 <button
-                  v-for="k in (['overview', 'ingredients', 'nutrition'] as const)"
+                  v-for="k in tabs"
                   :key="k"
                   type="button"
                   role="tab"
@@ -613,27 +626,28 @@ const nutrition = computed(() => {
               <!-- Baho -->
               <div class="card-item mb-4 flex items-center gap-4">
                 <div class="rate-badge relative grid size-[4.5rem] shrink-0 place-items-center overflow-hidden rounded-2xl text-white">
-                  <span class="rate-num block text-[1.9rem] leading-none font-black tracking-tight"><span class="rate-val">{{ fmt(dish.sc.rating) }}</span></span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true" class="absolute bottom-2 size-3"><path fill="currentColor" d="M12 2.6l2.85 6 6.55.8-4.85 4.55 1.3 6.5L12 17.25 6.15 20.45l1.3-6.5L2.6 9.4l6.55-.8z" /></svg>
+                  <span class="rate-num block text-[1.9rem] leading-none font-black tracking-tight"><span class="text-[0.95rem] font-bold opacity-70">#</span><span class="rate-val">{{ dish.rank }}</span></span>
+                  <UIcon name="i-lucide-chef-hat" class="absolute bottom-1.5 size-3.5" aria-hidden="true" />
                 </div>
                 <div class="min-w-0">
-                  <p class="swap-out text-[0.7rem] font-medium opacity-55">{{ t('highlights.votes', { n: dish.sc.votes }) }}</p>
-                  <p class="swap-out mt-1 flex gap-0.5" :aria-label="`${dish.sc.rating} / 5`">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" v-for="s in 5" :key="s" class="star size-3.5" :class="s <= Math.round(dish.sc.rating) ? 'text-gold' : 'text-ink/15'"><path fill="currentColor" d="M12 2.6l2.85 6 6.55.8-4.85 4.55 1.3 6.5L12 17.25 6.15 20.45l1.3-6.5L2.6 9.4l6.55-.8z" /></svg>
+                  <p class="swap-out text-[0.78rem] font-semibold">{{ t('highlights.pick') }}</p>
+                  <p class="swap-out text-[0.7rem] font-medium opacity-55">{{ t('highlights.votes', { n: dishes.length }) }}</p>
+                  <p class="swap-out mt-1.5 flex gap-1" aria-hidden="true">
+                    <span v-for="s in dishes.length" :key="s" class="rank-dot h-1 rounded-full transition-all duration-700" :class="s === dish.rank ? 'w-4' : 'w-1 bg-ink/15'" :style="s === dish.rank ? { background: dish.sc.accent } : undefined" />
                   </p>
                 </div>
               </div>
 
               <h4 class="card-item swap-out text-[1.35rem] leading-tight font-extrabold tracking-tight">{{ dish.name }}</h4>
-              <p class="card-item swap-out mb-4 text-[0.72rem] opacity-55">{{ t('highlights.chef') }} · {{ dish.sc.chef }}</p>
+              <p class="card-item swap-out mb-4 text-[0.72rem] opacity-55"><template v-if="dish.sc.chef">{{ t('highlights.chef') }} · {{ dish.sc.chef }}</template><template v-else>{{ dish.category }}</template></p>
 
               <!-- Panellar -->
               <div class="card-item panel min-h-[6rem]" role="tabpanel">
                 <template v-if="tab === 'overview'">
                   <p v-if="dish.description" class="panel-item swap-out mb-4 text-[0.82rem] leading-relaxed opacity-75">{{ dish.description }}</p>
-                  <div class="grid grid-cols-3 gap-2 text-center">
-                    <div class="panel-item meta"><UIcon name="i-lucide-timer" class="size-4 opacity-60" /><span>{{ t('highlights.minutes', { n: dish.sc.minutes }) }}</span></div>
-                    <div class="panel-item meta"><UIcon name="i-lucide-scale" class="size-4 opacity-60" /><span>{{ t('highlights.grams', { n: dish.sc.grams }) }}</span></div>
+                  <div class="flex gap-2 text-center *:flex-1">
+                    <div v-if="dish.sc.minutes" class="panel-item meta"><UIcon name="i-lucide-timer" class="size-4 opacity-60" /><span>{{ t('highlights.minutes', { n: dish.sc.minutes }) }}</span></div>
+                    <div v-if="dish.sc.grams" class="panel-item meta"><UIcon name="i-lucide-scale" class="size-4 opacity-60" /><span>{{ t('highlights.grams', { n: dish.sc.grams }) }}</span></div>
                     <div class="panel-item meta" :aria-label="`${t('highlights.spice')}: ${dish.sc.spice}/3`">
                       <span class="flex gap-0.5"><UIcon v-for="s in spiceDots" :key="s" name="i-lucide-flame" class="size-3.5" :class="s <= dish.sc.spice ? 'text-[#c8443a]' : 'opacity-20'" /></span>
                       <span>{{ t('highlights.spice') }}</span>
@@ -662,7 +676,6 @@ const nutrition = computed(() => {
               <div class="card-item mt-5 flex items-center gap-2 border-t border-ink/8 pt-4">
                 <button type="button" class="vote" :class="{ 'is-on': votes[dish.slug] === 1 }" :aria-pressed="votes[dish.slug] === 1" :aria-label="t('highlights.like')" data-cursor="link" @click="vote(1, $event)">
                   <UIcon name="i-lucide-thumbs-up" class="vote-ico size-4" />
-                  <span class="vote-num inline-block text-[0.7rem] font-semibold tabular-nums">{{ likeCount }}</span>
                 </button>
                 <button type="button" class="vote !px-2.5" :class="{ 'is-on': votes[dish.slug] === -1 }" :aria-pressed="votes[dish.slug] === -1" :aria-label="t('highlights.dislike')" data-cursor="link" @click="vote(-1, $event)">
                   <UIcon name="i-lucide-thumbs-down" class="vote-ico size-4" />
@@ -717,7 +730,7 @@ const nutrition = computed(() => {
               <svg class="absolute inset-[-5px] size-[calc(100%+10px)] -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
                 <circle class="thumb-progress" cx="32" cy="32" r="30" pathLength="1" fill="none" :stroke="d.sc.accent" stroke-width="2" stroke-linecap="round" />
               </svg>
-              <img :src="dishImage(d.slug, true)" alt="" width="200" height="200" class="thumb-img size-full object-contain" loading="lazy" draggable="false" />
+              <img :src="dishImage(d.slug, true, d.imageUrl)" alt="" width="200" height="200" class="thumb-img size-full" :class="isCutout(d.slug) ? 'object-contain' : 'photo-plate'" loading="lazy" draggable="false" />
             </span>
             <span class="line-clamp-2 text-[0.68rem] leading-tight font-medium">{{ d.name }}</span>
           </button>
@@ -732,6 +745,14 @@ const nutrition = computed(() => {
 </template>
 
 <style scoped>
+/* Admin yuklagan oddiy surat — likopcha kabi doira qilib kesiladi. */
+.photo-plate {
+  border-radius: 9999px;
+  object-fit: cover;
+  aspect-ratio: 1;
+  box-shadow: 0 30px 60px -30px rgb(40 20 10 / 0.45);
+}
+
 .wall {
   background:
     radial-gradient(70% 60% at 78% 0%, rgb(255 244 220 / 0.75), transparent 60%),
