@@ -30,9 +30,9 @@ export async function prepareDishImage(file: File): Promise<Blob> {
 }
 
 /** Supabase Storage'dagi `menu` bucket'iga yuklaydi va ochiq havolani qaytaradi. */
-export async function uploadDishImage(blob: Blob, slug: string): Promise<string> {
+export async function uploadDishImage(blob: Blob, slug: string, folder: 'items' | 'blog' = 'items'): Promise<string> {
   const sb = useSupabase();
-  const path = `items/${slug || 'taom'}-${Date.now().toString(36)}.webp`;
+  const path = `${folder}/${slug || 'rasm'}-${Date.now().toString(36)}.webp`;
   const { error } = await sb.storage.from('menu').upload(path, blob, { contentType: 'image/webp', cacheControl: '31536000', upsert: false });
   if (error) throw error;
   return sb.storage.from('menu').getPublicUrl(path).data.publicUrl;

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Locale } from '@ratatouille/shared/i18n';
-import { CHEFS, tr } from '~/data/blog';
-import { dishImage } from '~/data/showcase';
+import { tr } from '~/data/blog';
 
 /**
  * "Let's see what others say" → oshpazlar so'zi (soxta mijoz sharhlari o'rniga haqiqiy jamoa).
@@ -14,10 +13,11 @@ const lang = computed(() => locale.value as Locale);
 const root = ref<HTMLElement>();
 useFloaters(root);
 
+const { chefs: CHEFS } = useBlog();
 const active = ref(0);
 const shown = ref(0);
-const chef = computed(() => CHEFS[shown.value]!);
-const words = computed(() => tr(chef.value.quote, lang.value).split(' '));
+const chef = computed(() => CHEFS.value[shown.value] ?? CHEFS.value[0]);
+const words = computed(() => (chef.value ? tr(chef.value.quote, lang.value).split(' ') : []));
 const paused = ref(false);
 const AUTOPLAY = 8;
 
@@ -31,7 +31,7 @@ function startTimer() {
   timer?.kill();
   if (!motion || motion.reduced) return;
   progress.v = 0;
-  timer = motion.gsap.to(progress, { v: 1, duration: AUTOPLAY, ease: 'none', onComplete: () => go((active.value + 1) % CHEFS.length) });
+  timer = motion.gsap.to(progress, { v: 1, duration: AUTOPLAY, ease: 'none', onComplete: () => go((active.value + 1) % CHEFS.value.length) });
   if (paused.value) timer.pause();
 }
 
@@ -99,6 +99,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section
+    v-if="chef"
     ref="root"
     class="bc relative overflow-hidden py-28 sm:py-36"
     :aria-label="t('blog.chefsTitle')"
@@ -114,7 +115,7 @@ onBeforeUnmount(() => {
       <div class="bc-plate-zone">
         <span class="bc-plate-shadow" />
         <div class="bc-plate">
-          <img :src="dishImage(chef.dish)" alt="" class="bc-plate-spin" />
+          <img :src="chef.image" alt="" class="bc-plate-spin" />
         </div>
       </div>
 
@@ -145,7 +146,7 @@ onBeforeUnmount(() => {
             data-cursor="link"
             @click="go(i)"
           >
-            <span class="bc-pick-in"><img :src="dishImage(c.dish, true)" alt="" /></span>
+            <span class="bc-pick-in"><img :src="c.thumb" alt="" /></span>
             <svg v-if="active === i" viewBox="0 0 64 64" class="bc-ring" aria-hidden="true">
               <circle cx="32" cy="32" r="30" pathLength="1" :style="{ strokeDashoffset: 1 - progress.v }" />
             </svg>

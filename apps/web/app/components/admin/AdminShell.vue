@@ -17,6 +17,7 @@ const NAV: NavItem[] = [
   { to: '/admin/reservations', icon: 'i-lucide-calendar-check', label: 'Band qilishlar' },
   { to: '/admin/menu', icon: 'i-lucide-utensils', label: 'Menyu', admin: true },
   { to: '/admin/floor', icon: 'i-lucide-armchair', label: 'Zal xaritasi', admin: true },
+  { to: '/admin/blog', icon: 'i-lucide-newspaper', label: 'Blog', admin: true },
   { to: '/admin/content', icon: 'i-lucide-layout-template', label: 'Sayt kontenti', soon: true, admin: true },
   { to: '/admin/settings', icon: 'i-lucide-settings-2', label: 'Sozlamalar', admin: true },
 ];

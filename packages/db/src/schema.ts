@@ -252,3 +252,46 @@ export const restaurantSettings = pgTable(
     pgPolicy("restaurant_settings: hamma o'qiydi", { for: 'select', to: [anonRole, authenticatedRole], using: sql`true` }),
   ],
 ).enableRLS();
+
+// ── Blog: maqolalar va oshpazlar so'zi ─────────────────────────────
+export const blogPosts = pgTable(
+  'blog_posts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    slug: text('slug').notNull().unique(),
+    /** recipes | secrets | news */
+    category: text('category').notNull().default('news'),
+    title: jsonb('title').$type<LocalizedText>().notNull(),
+    excerpt: jsonb('excerpt').$type<LocalizedText>().notNull(),
+    /** Xatboshilar ro'yxati, har biri 4 tilda. */
+    body: jsonb('body').$type<LocalizedText[]>().notNull().default(sql`'[]'::jsonb`),
+    author: text('author').notNull(),
+    minutes: integer('minutes').notNull().default(4),
+    /** Yuklangan muqova (yumaloq likopcha); bo'lmasa menyudagi taom rasmi. */
+    imageUrl: text('image_url'),
+    dishSlug: text('dish_slug'),
+    /** null — qoralama; sana kelgach saytda chiqadi. */
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index('blog_posts_published_idx').on(t.publishedAt),
+    pgPolicy("blog_posts: nashr qilinganini hamma o'qiydi", { for: 'select', to: [anonRole, authenticatedRole], using: sql`${t.publishedAt} is not null and ${t.publishedAt} <= now()` }),
+  ],
+).enableRLS();
+
+export const chefWords = pgTable(
+  'chef_words',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    role: jsonb('role').$type<LocalizedText>().notNull(),
+    quote: jsonb('quote').$type<LocalizedText>().notNull(),
+    imageUrl: text('image_url'),
+    dishSlug: text('dish_slug'),
+    position: integer('position').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    ...timestamps,
+  },
+  (t) => [pgPolicy("chef_words: hamma o'qiydi", { for: 'select', to: [anonRole, authenticatedRole], using: sql`${t.isActive}` })],
+).enableRLS();
